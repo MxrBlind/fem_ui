@@ -91,6 +91,12 @@ export interface CreateCourseRequest {
   teacher: { id: number };
   cycle: { id: number };
   credits: number;
+  dayOfWeek: DayOfWeek | null;
+  /** ISO local time, `HH:mm:ss`; `null` when not set. */
+  timeStart: string | null;
+  /** ISO local time, `HH:mm:ss`; `null` when not set. */
+  timeEnd: string | null;
+  meetingRoom: string | null;
 }
 
 export interface EnrollmentRow {

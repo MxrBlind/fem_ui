@@ -2,6 +2,9 @@ import { CourseScheduleView, DayOfWeek } from '@features/enrollments/models/enro
 
 export const SCHEDULE_WARNING_MESSAGE = 'Actualiza el curso con su día y hora';
 
+export const TIME_RANGE_MESSAGE = 'La hora de inicio no puede ser posterior a la hora de fin.';
+export const MEETING_ROOM_MAX_LENGTH = 200;
+
 const WEEKDAY_LABELS: Record<DayOfWeek, string> = {
   MONDAY: 'Lunes',
   TUESDAY: 'Martes',

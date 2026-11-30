@@ -59,7 +59,35 @@ describe('CourseService', () => {
       teacher: { id: 34 },
       cycle: { id: 56 },
       credits: 3,
+      dayOfWeek: 'MONDAY',
+      timeStart: '18:30:00',
+      timeEnd: '20:00:00',
+      meetingRoom: 'Aula 2',
     };
+
+    it('POSTs the payload without a schedule with four explicit nulls', async () => {
+      const withoutSchedule: CreateCourseRequest = {
+        ...payload,
+        dayOfWeek: null,
+        timeStart: null,
+        timeEnd: null,
+        meetingRoom: null,
+      };
+      const promise = firstValueFrom(service.create(withoutSchedule));
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/course`);
+      expect(req.request.body).toEqual({
+        subject: { id: 12 },
+        teacher: { id: 34 },
+        cycle: { id: 56 },
+        credits: 3,
+        dayOfWeek: null,
+        timeStart: null,
+        timeEnd: null,
+        meetingRoom: null,
+      });
+      req.flush({}, { status: 201, statusText: 'Created' });
+      await promise;
+    });
 
     it('POSTs the exact payload to /api/course and returns the created course', async () => {
       const created: CourseDto = {

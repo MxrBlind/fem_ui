@@ -200,7 +200,7 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
   onCreate(): void {
     const ref = this.dialog.open<CourseNewComponent, unknown, CourseDto>(
       CourseNewComponent,
-      { width: '480px', autoFocus: 'first-tabbable' }
+      { width: '560px', autoFocus: 'first-tabbable' }
     );
     ref
       .afterClosed()
