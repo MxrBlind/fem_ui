@@ -214,7 +214,7 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
   onEdit(row: CourseRow): void {
     const ref = this.dialog.open<CourseEditComponent, CourseDto, CourseDto>(
       CourseEditComponent,
-      { width: '480px', autoFocus: 'first-tabbable', data: row.raw }
+      { width: '560px', autoFocus: 'first-tabbable', data: row.raw }
     );
     ref
       .afterClosed()

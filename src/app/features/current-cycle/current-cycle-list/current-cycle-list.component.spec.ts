@@ -578,7 +578,7 @@ describe('CurrentCycleListComponent', () => {
       expect(comp).toBe(CourseEditComponent);
       expect(config).toEqual(
         expect.objectContaining({
-          width: '480px',
+          width: '560px',
           autoFocus: 'first-tabbable',
           data: row.raw,
         })
