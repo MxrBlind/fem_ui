@@ -89,6 +89,69 @@
         <mat-error>{{ form.controls.credits.getError('server') }}</mat-error>
       }
     </mat-form-field>
+
+    <div class="course-new__schedule-row">
+      <mat-form-field appearance="outline">
+        <mat-label>Día</mat-label>
+        <mat-select formControlName="dayOfWeek">
+          <mat-option [value]="null">Sin día</mat-option>
+          @for (option of weekdayOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.dayOfWeek.hasError('server')) {
+          <mat-error>{{ form.controls.dayOfWeek.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Hora de inicio</mat-label>
+        <input matInput type="time" formControlName="timeStart" />
+        @if (form.controls.timeStart.hasError('server')) {
+          <mat-error>{{ form.controls.timeStart.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Hora de fin</mat-label>
+        <input
+          matInput
+          type="time"
+          formControlName="timeEnd"
+          [errorStateMatcher]="timeEndErrorMatcher"
+          [attr.aria-describedby]="timeRangeErrorId"
+        />
+        @if (form.controls.timeEnd.hasError('server')) {
+          <mat-error>{{ form.controls.timeEnd.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (
+        form.controls.timeEnd.hasError('timeRange') &&
+        (form.controls.timeEnd.touched || form.controls.timeEnd.dirty)
+      ) {
+        <mat-error [id]="timeRangeErrorId" class="course-new__row-error">{{
+          timeRangeMessage
+        }}</mat-error>
+      }
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Salón</mat-label>
+      <input
+        matInput
+        type="text"
+        autocomplete="off"
+        formControlName="meetingRoom"
+        [attr.maxlength]="meetingRoomMaxLength"
+      />
+      @if (form.controls.meetingRoom.hasError('maxlength')) {
+        <mat-error>El salón admite hasta {{ meetingRoomMaxLength }} caracteres.</mat-error>
+      }
+      @if (form.controls.meetingRoom.hasError('server')) {
+        <mat-error>{{ form.controls.meetingRoom.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
   </form>
 </mat-dialog-content>
 

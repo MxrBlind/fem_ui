@@ -9,11 +9,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
   FormBuilder,
   FormControl,
   ReactiveFormsModule,
-  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -36,8 +34,9 @@ import { catchError } from 'rxjs/operators';
 import { UserDto } from '@core/models/auth.model';
 import { CourseService } from '@core/services/course.service';
 import {
+  MEETING_ROOM_MAX_LENGTH,
+  TIME_RANGE_MESSAGE,
   WEEKDAY_OPTIONS,
-  isTimeRangeValid,
   toApiTime,
   toTimeInputValue,
 } from '@core/services/course-schedule';
@@ -51,12 +50,11 @@ import {
   SubjectDto,
 } from '@features/enrollments/models/enrollment.model';
 import { showSaveError } from '@core/errors/field-errors';
+import { timeRange } from '@shared/validators/time-range.validator';
 
 export const SUCCESS_MESSAGE = 'Curso actualizado exitosamente';
 export const ERROR_MESSAGE = 'Error al actualizar este registro';
 export const LOAD_ERROR_MESSAGE = 'No se pudieron cargar los datos del formulario';
-export const TIME_RANGE_MESSAGE = 'La hora de inicio no puede ser posterior a la hora de fin.';
-export const MEETING_ROOM_MAX_LENGTH = 200;
 
 interface LoadResult {
   subjects: SubjectDto[];
@@ -64,11 +62,6 @@ interface LoadResult {
   cycle: CycleDto;
 }
 
-/** Flags the end time when it is earlier than the start time; empty or unreadable times are ignored. */
-function timeRangeValidator(control: AbstractControl): ValidationErrors | null {
-  const start = (control.parent?.get('timeStart')?.value as string | undefined) ?? '';
-  return isTimeRangeValid(start, control.value as string) ? null : { timeRange: true };
-}
 
 @Component({
   selector: 'app-course-edit',
@@ -149,7 +142,7 @@ export class CourseEditComponent implements OnInit {
     }),
     dayOfWeek: new FormControl<DayOfWeek | null>(null),
     timeStart: new FormControl('', { nonNullable: true }),
-    timeEnd: new FormControl('', { nonNullable: true, validators: [timeRangeValidator] }),
+    timeEnd: new FormControl('', { nonNullable: true, validators: [timeRange] }),
     meetingRoom: new FormControl('', {
       nonNullable: true,
       validators: [Validators.maxLength(MEETING_ROOM_MAX_LENGTH)],

@@ -14,3 +14,19 @@
   gap: 8px;
   padding-top: 8px;
 }
+
+// Day, start time and end time stay on one row at any dialog width.
+.course-new__schedule-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 8px;
+
+  > mat-form-field {
+    min-width: 0;
+  }
+
+  // The range message is too long for the narrow time field, so it spans the whole row.
+  > .course-new__row-error {
+    grid-column: 1 / -1;
+  }
+}

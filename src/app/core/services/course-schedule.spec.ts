@@ -1,7 +1,9 @@
 import { vi } from 'vitest';
 
 import {
+  MEETING_ROOM_MAX_LENGTH,
   SCHEDULE_WARNING_MESSAGE,
+  TIME_RANGE_MESSAGE,
   WEEKDAY_OPTIONS,
   formatCourseSchedule,
   isTimeRangeValid,
@@ -253,5 +255,15 @@ describe('isTimeRangeValid', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('course schedule form constants', () => {
+  it('limits the meeting room to 200 characters', () => {
+    expect(MEETING_ROOM_MAX_LENGTH).toBe(200);
+  });
+
+  it('words the time range error', () => {
+    expect(TIME_RANGE_MESSAGE).toBe('La hora de inicio no puede ser posterior a la hora de fin.');
   });
 });

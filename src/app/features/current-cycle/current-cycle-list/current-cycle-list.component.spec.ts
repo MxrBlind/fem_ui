@@ -630,7 +630,7 @@ describe('CurrentCycleListComponent', () => {
       const [comp, config] = openSpy.mock.calls[0];
       expect(comp).toBe(CourseNewComponent);
       expect(config).toEqual(
-        expect.objectContaining({ width: '480px', autoFocus: 'first-tabbable' })
+        expect.objectContaining({ width: '560px', autoFocus: 'first-tabbable' })
       );
       openSpy.mockRestore();
     });
