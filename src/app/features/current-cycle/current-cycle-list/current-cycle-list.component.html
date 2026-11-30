@@ -72,6 +72,31 @@
             <td mat-cell *matCellDef="let row">{{ row.subjectDescription }}</td>
           </ng-container>
 
+          <ng-container matColumnDef="schedule">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Impartido</th>
+            <td mat-cell *matCellDef="let row">
+              <span
+                class="current-cycle-list__schedule"
+                [class.current-cycle-list__schedule--warning]="row.schedule.state !== 'complete'"
+              >
+                @if (row.schedule.label) {
+                  <span data-testid="schedule-text">{{ row.schedule.label }}</span>
+                }
+                @if (row.schedule.state !== 'complete') {
+                  <mat-icon
+                    data-testid="schedule-warning"
+                    role="img"
+                    tabindex="0"
+                    aria-hidden="false"
+                    [matTooltip]="scheduleWarningMessage"
+                    [attr.aria-label]="scheduleWarningMessage"
+                    >warning</mat-icon
+                  >
+                }
+              </span>
+            </td>
+          </ng-container>
+
           <ng-container matColumnDef="credits">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Créditos</th>
             <td mat-cell *matCellDef="let row">{{ row.credits }}</td>

@@ -42,6 +42,17 @@
   width: 100%;
 }
 
+.current-cycle-list__schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// Incomplete schedule: text and warning icon use the theme error color (the icon inherits it).
+.current-cycle-list__schedule--warning {
+  color: var(--mat-sys-error);
+}
+
 .current-cycle-list__empty {
   display: flex;
   flex-direction: column;
