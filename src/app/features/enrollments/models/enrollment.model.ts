@@ -31,12 +31,27 @@ export interface CreateSubjectRequest {
   level: { id: number };
 }
 
+export type DayOfWeek =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY';
+
 export interface CourseDto {
   id?: number;
   subject: SubjectDto;
   teacher: UserDto;
   credits: number;
   cycle: CycleDto;
+  dayOfWeek?: DayOfWeek | null;
+  meetingRoom?: string | null;
+  /** ISO local time, `HH:mm:ss` (for example `20:00:00`). */
+  timeStart?: string | null;
+  /** ISO local time, `HH:mm:ss`. Modelled but not displayed yet. */
+  timeEnd?: string | null;
 }
 
 export interface EnrollmentDto {
@@ -88,6 +103,15 @@ export interface EnrollmentRow {
   raw: EnrollmentDto;
 }
 
+/** Display model of when a course is taught, derived once per row. */
+export interface CourseScheduleView {
+  /** Text shown in the table and the export; empty when both values are missing. */
+  label: string;
+  state: 'complete' | 'partial' | 'missing';
+  /** Orders rows by weekday, then start time, with incomplete schedules last. */
+  sortKey: number;
+}
+
 export interface CourseRow {
   id: number;
   subjectDescription: string;
@@ -95,5 +119,6 @@ export interface CourseRow {
   teacherFullName: string;
   categoryTitle: string;
   levelTitle: string;
+  schedule: CourseScheduleView;
   raw: CourseDto;
 }

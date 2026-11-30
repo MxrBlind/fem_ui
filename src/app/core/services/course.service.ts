@@ -10,6 +10,7 @@ import {
   CourseRow,
   CreateCourseRequest,
 } from '@features/enrollments/models/enrollment.model';
+import { formatCourseSchedule } from './course-schedule';
 
 @Injectable({ providedIn: 'root' })
 export class CourseService {
@@ -48,6 +49,7 @@ export function toRow(course: CourseDto): CourseRow {
     teacherFullName: deriveTeacherFullName(course.teacher),
     categoryTitle: course.subject?.category?.title ?? '',
     levelTitle: course.subject?.level?.title ?? '',
+    schedule: formatCourseSchedule(course.dayOfWeek, course.timeStart),
     raw: course,
   };
 }

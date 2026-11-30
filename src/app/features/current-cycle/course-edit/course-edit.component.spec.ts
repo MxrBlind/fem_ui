@@ -286,6 +286,31 @@ describe('CourseEditComponent', () => {
       expect(dialogRef.close).toHaveBeenCalledWith(updated);
     });
 
+    it('keeps the course schedule fields in the PUT payload so saving never clears them', () => {
+      const data = makeCourse({
+        dayOfWeek: 'TUESDAY',
+        timeStart: '20:00:00',
+        timeEnd: '22:00:00',
+        meetingRoom: 'Aula 3',
+      });
+      const { fixture, http } = setup({ data });
+      fixture.componentInstance.form.controls.credits.setValue(7);
+      fixture.componentInstance.onSubmit();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/api/course/${data.id}?includeDependencies=true`
+      );
+      expect(req.request.body).toEqual(
+        expect.objectContaining({
+          dayOfWeek: 'TUESDAY',
+          timeStart: '20:00:00',
+          timeEnd: '22:00:00',
+          meetingRoom: 'Aula 3',
+        })
+      );
+      req.flush({ ...data, credits: 7 });
+    });
+
     it('keeps the dialog open and shows the error snackbar on failure', () => {
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const { fixture, http, dialogRef, snackOpen, data } = setup();

@@ -7,10 +7,12 @@ import { signal } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '@core/services/auth.service';
+import { SCHEDULE_WARNING_MESSAGE } from '@core/services/course-schedule';
 import { AuthUser } from '@core/auth/rbac';
 import { CourseDto } from '@features/enrollments/models/enrollment.model';
 import { CourseDeleteConfirmComponent } from '../course-delete-confirm/course-delete-confirm.component';
@@ -149,7 +151,7 @@ describe('CurrentCycleListComponent', () => {
   });
 
   describe('column rendering', () => {
-    it('renders all seven column headers in order', () => {
+    it('renders all eight column headers in order', () => {
       const { fixture } = setup(admin);
       const headers = fixture.debugElement
         .queryAll(By.css('th.mat-mdc-header-cell'))
@@ -157,6 +159,7 @@ describe('CurrentCycleListComponent', () => {
       expect(headers).toEqual([
         'ID',
         'Nombre del curso',
+        'Impartido',
         'Créditos',
         'Profesor',
         'Categoría',
@@ -174,6 +177,220 @@ describe('CurrentCycleListComponent', () => {
       expect(rows[0].categoryTitle).toBe('Electiva');
       expect(rows[0].levelTitle).toBe('Avanzado');
       expect(rows[0].credits).toBe(1);
+    });
+  });
+
+  describe('schedule column ("Impartido")', () => {
+    // Materia 1..4 render in this order under the default sort (subjectDescription ascending).
+    const scheduleCourses = (): CourseDto[] => [
+      makeCourse(1, { dayOfWeek: 'TUESDAY', timeStart: '20:00:00' }),
+      makeCourse(2, { dayOfWeek: 'MONDAY', timeStart: null }),
+      makeCourse(3, { dayOfWeek: null, timeStart: '18:30:00' }),
+      makeCourse(4),
+    ];
+
+    function scheduleCell(fixture: ComponentFixture<CurrentCycleListComponent>, index: number) {
+      return fixture.debugElement.queryAll(By.css('td.mat-column-schedule'))[index];
+    }
+
+    function scheduleText(
+      fixture: ComponentFixture<CurrentCycleListComponent>,
+      index: number,
+    ): string | null {
+      const el = scheduleCell(fixture, index).query(By.css('[data-testid="schedule-text"]'));
+      return el ? (el.nativeElement.textContent ?? '').trim() : null;
+    }
+
+    function wrapper(fixture: ComponentFixture<CurrentCycleListComponent>, index: number) {
+      return scheduleCell(fixture, index).query(By.css('.current-cycle-list__schedule'));
+    }
+
+    function warningIcon(fixture: ComponentFixture<CurrentCycleListComponent>, index: number) {
+      return scheduleCell(fixture, index).query(By.css('[data-testid="schedule-warning"]'));
+    }
+
+    it('places schedule right after subjectDescription in displayedColumns', () => {
+      const { fixture } = setup(admin);
+      expect(fixture.componentInstance.displayedColumns).toEqual([
+        'id',
+        'subjectDescription',
+        'schedule',
+        'credits',
+        'teacherFullName',
+        'categoryTitle',
+        'levelTitle',
+        'actions',
+      ]);
+    });
+
+    it('shows the complete schedule as text with no warning', () => {
+      const { fixture } = setup(admin, { courses: scheduleCourses() });
+      expect(scheduleText(fixture, 0)).toBe('Martes, 8:00 P.M.');
+      expect(warningIcon(fixture, 0)).toBeNull();
+      expect(
+        wrapper(fixture, 0).nativeElement.classList.contains('current-cycle-list__schedule--warning'),
+      ).toBe(false);
+    });
+
+    it('shows only the weekday, flagged, when the time is missing', () => {
+      const { fixture } = setup(admin, { courses: scheduleCourses() });
+      expect(scheduleText(fixture, 1)).toBe('Lunes');
+      expect(warningIcon(fixture, 1)).toBeTruthy();
+      expect(
+        wrapper(fixture, 1).nativeElement.classList.contains('current-cycle-list__schedule--warning'),
+      ).toBe(true);
+    });
+
+    it('shows only the time, flagged, when the weekday is missing', () => {
+      const { fixture } = setup(admin, { courses: scheduleCourses() });
+      expect(scheduleText(fixture, 2)).toBe('6:30 P.M.');
+      expect(warningIcon(fixture, 2)).toBeTruthy();
+      expect(
+        wrapper(fixture, 2).nativeElement.classList.contains('current-cycle-list__schedule--warning'),
+      ).toBe(true);
+    });
+
+    it('shows only the flagged warning icon when both values are missing', () => {
+      const { fixture } = setup(admin, { courses: scheduleCourses() });
+      expect(scheduleText(fixture, 3)).toBeNull();
+      expect(warningIcon(fixture, 3)).toBeTruthy();
+      expect(
+        wrapper(fixture, 3).nativeElement.classList.contains('current-cycle-list__schedule--warning'),
+      ).toBe(true);
+    });
+
+    it('gives the warning icon the tooltip, an accessible name and keyboard focus', () => {
+      const { fixture } = setup(admin, { courses: scheduleCourses() });
+      const icon = warningIcon(fixture, 1);
+      const el = icon.nativeElement as HTMLElement;
+      expect(el.textContent?.trim()).toBe('warning');
+      expect(el.getAttribute('role')).toBe('img');
+      expect(el.getAttribute('tabindex')).toBe('0');
+      expect(el.getAttribute('aria-label')).toBe(SCHEDULE_WARNING_MESSAGE);
+      // mat-icon is aria-hidden by default, which would hide the accessible name above.
+      expect(el.getAttribute('aria-hidden')).toBe('false');
+      expect(icon.injector.get(MatTooltip).message).toBe(SCHEDULE_WARNING_MESSAGE);
+    });
+
+    it('renders one warning icon for each incomplete row and none for complete rows', () => {
+      const { fixture } = setup(admin, { courses: scheduleCourses() });
+      expect(fixture.debugElement.queryAll(By.css('[data-testid="schedule-warning"]')).length).toBe(3);
+    });
+
+    it('treats a response without schedule fields as missing for every row', () => {
+      const { fixture } = setup(admin);
+      expect(scheduleText(fixture, 0)).toBeNull();
+      expect(fixture.debugElement.queryAll(By.css('[data-testid="schedule-warning"]')).length).toBe(3);
+    });
+
+    describe('filter', () => {
+      it('matches by weekday', () => {
+        const { fixture } = setup(admin, { courses: scheduleCourses() });
+        fixture.componentInstance.onFilterInput('martes');
+        fixture.detectChanges();
+        expect(fixture.componentInstance.dataSource.filteredData.map((r) => r.id)).toEqual([1]);
+      });
+
+      it('matches by time, ignoring case', () => {
+        const { fixture } = setup(admin, { courses: scheduleCourses() });
+        fixture.componentInstance.onFilterInput('8:00 p.m.');
+        fixture.detectChanges();
+        expect(fixture.componentInstance.dataSource.filteredData.map((r) => r.id)).toEqual([1]);
+      });
+
+      it('matches a row that only has a weekday', () => {
+        const { fixture } = setup(admin, { courses: scheduleCourses() });
+        fixture.componentInstance.onFilterInput('lunes');
+        fixture.detectChanges();
+        expect(fixture.componentInstance.dataSource.filteredData.map((r) => r.id)).toEqual([2]);
+      });
+
+      it('does not match the warning tooltip text', () => {
+        const { fixture } = setup(admin, { courses: scheduleCourses() });
+        fixture.componentInstance.onFilterInput('actualiza el curso');
+        fixture.detectChanges();
+        expect(fixture.componentInstance.dataSource.filteredData).toEqual([]);
+      });
+    });
+
+    describe('sort', () => {
+      // id 1 Monday 6:00 P.M., 2 Monday 8:00 P.M., 3 Tuesday 8:00 A.M., 4 Sunday 10:00 A.M.,
+      // 5 Monday (no time), 6 time only, 7 neither.
+      const sortCourses = (): CourseDto[] => [
+        makeCourse(1, { dayOfWeek: 'MONDAY', timeStart: '18:00:00' }),
+        makeCourse(2, { dayOfWeek: 'MONDAY', timeStart: '20:00:00' }),
+        makeCourse(3, { dayOfWeek: 'TUESDAY', timeStart: '08:00:00' }),
+        makeCourse(4, { dayOfWeek: 'SUNDAY', timeStart: '10:00:00' }),
+        makeCourse(5, { dayOfWeek: 'MONDAY', timeStart: null }),
+        makeCourse(6, { dayOfWeek: null, timeStart: '06:00:00' }),
+        makeCourse(7),
+      ];
+
+      function renderedIds(fixture: ComponentFixture<CurrentCycleListComponent>): string[] {
+        return fixture.debugElement
+          .queryAll(By.css('td.mat-column-id'))
+          .map((c) => (c.nativeElement.textContent ?? '').trim());
+      }
+
+      function clickScheduleHeader(fixture: ComponentFixture<CurrentCycleListComponent>): void {
+        const header = fixture.debugElement.query(By.css('th.mat-column-schedule'));
+        (header.nativeElement as HTMLElement).click();
+        fixture.detectChanges();
+      }
+
+      it('orders by weekday then time, with incomplete schedules last, on the first click', () => {
+        const { fixture } = setup(admin, { courses: sortCourses() });
+        clickScheduleHeader(fixture);
+        expect(renderedIds(fixture)).toEqual(['1', '2', '5', '3', '4', '6', '7']);
+      });
+
+      it('reverses the order exactly on the second click', () => {
+        const { fixture } = setup(admin, { courses: sortCourses() });
+        clickScheduleHeader(fixture);
+        clickScheduleHeader(fixture);
+        expect(renderedIds(fixture)).toEqual(['7', '6', '4', '3', '5', '2', '1']);
+      });
+
+      it('keeps the relative order of rows with the same schedule in both directions', () => {
+        const { fixture } = setup(admin, {
+          courses: [makeCourse(1), makeCourse(2, { dayOfWeek: 'FUNDAY' as never }), makeCourse(3)],
+        });
+        clickScheduleHeader(fixture);
+        expect(renderedIds(fixture)).toEqual(['1', '2', '3']);
+        clickScheduleHeader(fixture);
+        expect(renderedIds(fixture)).toEqual(['1', '2', '3']);
+      });
+
+      it('keeps default sorting for the other columns', () => {
+        const { fixture } = setup(admin, { courses: sortCourses() });
+        const component = fixture.componentInstance;
+        component.sort!.active = 'credits';
+        component.sort!.direction = 'desc';
+        const sorted = component.dataSource.sortData(component.dataSource.filteredData, component.sort!);
+        expect(sorted.map((r) => r.credits)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+      });
+    });
+
+    describe('Excel export columns', () => {
+      it('lists Impartido right after Nombre del curso', () => {
+        const { fixture } = setup(admin, { courses: scheduleCourses() });
+        expect(fixture.componentInstance.excelColumns.map((c) => c.header)).toEqual([
+          'ID',
+          'Nombre del curso',
+          'Impartido',
+          'Créditos',
+          'Profesor',
+          'Categoría',
+          'Nivel',
+        ]);
+      });
+
+      it('writes the same text as the table, and an empty string when missing', () => {
+        const { fixture } = setup(admin, { courses: scheduleCourses() });
+        const column = fixture.componentInstance.excelColumns.find((c) => c.key === 'schedule')!;
+        const rows = fixture.componentInstance.dataSource.data;
+        expect(rows.map((r) => column.value(r))).toEqual(['Martes, 8:00 P.M.', 'Lunes', '6:30 P.M.', '']);
+      });
     });
   });
 
