@@ -8,7 +8,7 @@ import {
   CourseDto,
   CreateCourseRequest,
 } from '../../features/enrollments/models/enrollment.model';
-import { CourseService } from './course.service';
+import { CourseService, toRow } from './course.service';
 
 describe('CourseService', () => {
   let service: CourseService;
@@ -59,7 +59,35 @@ describe('CourseService', () => {
       teacher: { id: 34 },
       cycle: { id: 56 },
       credits: 3,
+      dayOfWeek: 'MONDAY',
+      timeStart: '18:30:00',
+      timeEnd: '20:00:00',
+      meetingRoom: 'Aula 2',
     };
+
+    it('POSTs the payload without a schedule with four explicit nulls', async () => {
+      const withoutSchedule: CreateCourseRequest = {
+        ...payload,
+        dayOfWeek: null,
+        timeStart: null,
+        timeEnd: null,
+        meetingRoom: null,
+      };
+      const promise = firstValueFrom(service.create(withoutSchedule));
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/course`);
+      expect(req.request.body).toEqual({
+        subject: { id: 12 },
+        teacher: { id: 34 },
+        cycle: { id: 56 },
+        credits: 3,
+        dayOfWeek: null,
+        timeStart: null,
+        timeEnd: null,
+        meetingRoom: null,
+      });
+      req.flush({}, { status: 201, statusText: 'Created' });
+      await promise;
+    });
 
     it('POSTs the exact payload to /api/course and returns the created course', async () => {
       const created: CourseDto = {
@@ -89,6 +117,83 @@ describe('CourseService', () => {
         .expectOne(`${environment.apiBaseUrl}/api/course`)
         .flush('boom', { status: 500, statusText: 'Server Error' });
       await expect(promise).rejects.toBeInstanceOf(HttpErrorResponse);
+    });
+  });
+
+  describe('toRow() schedule', () => {
+    const baseCourse: CourseDto = {
+      id: 5,
+      credits: 4,
+      teacher: { id: 99, username: 'tch' },
+      cycle: { id: 1, description: '2026-I', startDate: '', endDate: '' },
+      subject: {
+        code: 'MAT101',
+        description: 'Matemáticas I',
+        category: { title: 'Núcleo', description: '', code: 'NUC' },
+        level: { title: 'Básico' },
+      },
+    };
+
+    it('fills schedule from dayOfWeek and timeStart', () => {
+      const row = toRow({ ...baseCourse, dayOfWeek: 'TUESDAY', timeStart: '20:00:00' });
+
+      expect(row.schedule).toEqual({
+        label: 'Martes, 8:00 P.M.',
+        state: 'complete',
+        sortKey: 2641,
+      });
+    });
+
+    it('maps a course without schedule fields to the missing state', () => {
+      const row = toRow(baseCourse);
+
+      expect(row.schedule).toEqual({ label: '', state: 'missing', sortKey: 11527 });
+    });
+
+    it('maps null schedule fields to the missing state', () => {
+      const row = toRow({ ...baseCourse, dayOfWeek: null, timeStart: null });
+
+      expect(row.schedule.state).toBe('missing');
+    });
+
+    it('keeps the course untouched in raw', () => {
+      const course: CourseDto = { ...baseCourse, dayOfWeek: 'FRIDAY', timeStart: '09:05:00' };
+
+      const row = toRow(course);
+
+      expect(row.raw).toBe(course);
+      expect(row.raw.dayOfWeek).toBe('FRIDAY');
+      expect(row.raw.timeStart).toBe('09:05:00');
+    });
+  });
+
+  describe('listByCycleAsRows()', () => {
+    it('issues a single GET /api/course/cycle/{id} and maps every course with its schedule', async () => {
+      const courses: CourseDto[] = [
+        {
+          id: 1,
+          credits: 4,
+          teacher: { id: 99, username: 'tch' },
+          cycle: { id: 7, description: '2026-I', startDate: '', endDate: '' },
+          subject: {
+            code: 'MAT101',
+            description: 'Matemáticas I',
+            category: { title: 'Núcleo', description: '', code: 'NUC' },
+            level: { title: 'Básico' },
+          },
+          dayOfWeek: 'MONDAY',
+          timeStart: '18:00:00',
+        },
+      ];
+
+      const promise = firstValueFrom(service.listByCycleAsRows(7));
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/course/cycle/7`);
+      expect(req.request.method).toBe('GET');
+      req.flush(courses);
+
+      const rows = await promise;
+      expect(rows).toHaveLength(1);
+      expect(rows[0].schedule.label).toBe('Lunes, 6:00 P.M.');
     });
   });
 

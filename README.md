@@ -28,6 +28,7 @@ The authoritative REST contract for all of the above lives in [`docs/api-spec.ym
 | State / data | Angular **Signals** (preferred) + **RxJS 7**, `HttpClient` |
 | Build | Angular CLI (`@angular/build:application`) |
 | Unit tests | **Vitest** via `@angular/build:unit-test` (`ng test`) + `jsdom` |
+| Linting | **ESLint** with `angular-eslint` (`ng lint`) |
 | Formatting | **Prettier** |
 
 > Do **not** introduce Bootstrap, Tailwind, or additional icon/CSS-utility packages — Material + CDK cover the UI. Style custom components with `--mat-sys-*` CSS variables, never hardcoded hex colors. Full conventions: [`docs/frontend-standards.md`](docs/frontend-standards.md).
@@ -44,7 +45,7 @@ fem-front/
 │   │   │   ├── auth/                 # Guards, HTTP interceptor, RBAC, hasRole directive, bootstrap
 │   │   │   ├── models/
 │   │   │   └── services/             # auth, user, profile, course, cycle, enrollment, grade,
-│   │   │                             #   student, teacher, subject, category, level, token-storage
+│   │   │                             #   student, teacher, subject, category, level, report, token-storage
 │   │   ├── features/                 # Lazy-loaded feature areas
 │   │   │   ├── auth/login/
 │   │   │   ├── shell/                # Authenticated layout + child routes (sidenav, toolbar)
@@ -57,7 +58,9 @@ fem-front/
 │   │   │   ├── students/
 │   │   │   ├── teachers/
 │   │   │   ├── grades/
-│   │   │   └── enrollments/          # list, new, edit, delete-confirm, models
+│   │   │   ├── enrollments/          # list, new, edit, delete-confirm, models
+│   │   │   ├── self-enrollment/      # Student pre-enrollment page + enrollment announcement
+│   │   │   └── reports/              # AI report builder, result table, save dialog, saved reports
 │   │   ├── shared/                   # Cross-feature building blocks (e.g. table-export)
 │   │   ├── app.config.ts             # Application providers
 │   │   ├── app.routes.ts             # Root routes (login + authenticated shell)
@@ -69,7 +72,7 @@ fem-front/
 ├── docs/                             # Project standards & specifications (see below)
 ├── .claude/                          # AI agents, skills, commands & settings
 ├── openspec/                         # Spec-driven change workflow (changes, specs, config)
-└── angular.json / package.json / tsconfig*.json
+└── angular.json / package.json / tsconfig*.json / eslint.config.js
 ```
 
 **Routing** — `app.routes.ts` exposes `/login` and an authenticated shell at `''` (guarded by `authGuard`) that lazy-loads `shell.routes.ts`; unknown paths redirect to `/login`. Feature routes inside the shell are additionally gated by `roleGuard`.
@@ -92,7 +95,7 @@ npm install
 
 # 2. Configure environments
 #    src/environments/environment.ts       -> { production: false, apiBaseUrl: 'http://localhost:8080' }
-#    src/environments/environment.prod.ts  -> { production: true,  apiBaseUrl: '/api' }
+#    src/environments/environment.prod.ts  -> { production: true,  apiBaseUrl: '<deployed backend URL>' }
 
 # 3. Start the dev server (http://localhost:4200)
 npm start
@@ -106,6 +109,7 @@ npm start
 | `npm run build` | Production build |
 | `npm run watch` | Development build in watch mode |
 | `npm test` | Run unit tests (Vitest via `ng test`) |
+| `npm run lint` | Lint TypeScript and HTML templates (`ng lint`, exits 0 when there are no errors; warnings allowed) |
 
 For step-by-step environment and testing details, see [`docs/development_guide.md`](docs/development_guide.md).
 
@@ -134,6 +138,8 @@ All development follows the rules in [`docs/base-standards.md`](docs/base-standa
 | [`docs/data-model.md`](docs/data-model.md) | Domain entities, relationships, and ER diagram |
 | [`docs/development_guide.md`](docs/development_guide.md) | Environment setup and testing instructions |
 | [`docs/openspec-tasks-mandatory-steps.md`](docs/openspec-tasks-mandatory-steps.md) | Mandatory steps for OpenSpec `tasks.md` artifacts |
+
+> **Note:** `docs/`, `openspec/`, `.claude/` and `CLAUDE.md` are listed in `.gitignore` and are **not versioned**. A fresh clone will not contain them; the links above only work on a machine that has a local copy.
 
 ---
 

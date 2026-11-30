@@ -16,6 +16,7 @@ import {
 } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -25,21 +26,31 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { UserDto } from '@core/models/auth.model';
 import { CourseService } from '@core/services/course.service';
+import {
+  MEETING_ROOM_MAX_LENGTH,
+  TIME_RANGE_MESSAGE,
+  WEEKDAY_OPTIONS,
+  toApiTime,
+  toTimeInputValue,
+} from '@core/services/course-schedule';
 import { CycleService } from '@core/services/cycle.service';
 import { SubjectService } from '@core/services/subject.service';
 import { UserService } from '@core/services/user.service';
 import { CycleDto } from '@features/enrollments/models/cycle.model';
 import {
   CourseDto,
+  DayOfWeek,
   SubjectDto,
 } from '@features/enrollments/models/enrollment.model';
 import { showSaveError } from '@core/errors/field-errors';
+import { timeRange } from '@shared/validators/time-range.validator';
 
 export const SUCCESS_MESSAGE = 'Curso actualizado exitosamente';
 export const ERROR_MESSAGE = 'Error al actualizar este registro';
@@ -50,6 +61,7 @@ interface LoadResult {
   teachers: UserDto[];
   cycle: CycleDto;
 }
+
 
 @Component({
   selector: 'app-course-edit',
@@ -64,6 +76,7 @@ interface LoadResult {
     MatInputModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     MatSnackBarModule,
   ],
   templateUrl: './course-edit.component.html',
@@ -87,6 +100,16 @@ export class CourseEditComponent implements OnInit {
   readonly subjects = signal<SubjectDto[]>([]);
   readonly teachers = signal<UserDto[]>([]);
   readonly currentCycle = signal<CycleDto | null>(null);
+
+  readonly weekdayOptions = WEEKDAY_OPTIONS;
+  readonly meetingRoomMaxLength = MEETING_ROOM_MAX_LENGTH;
+  readonly timeRangeMessage = TIME_RANGE_MESSAGE;
+  readonly timeRangeErrorId = 'course-edit-time-range-error';
+
+  /** Shows the end-time error while the user types, not only after the field loses focus. */
+  readonly timeEndErrorMatcher: ErrorStateMatcher = {
+    isErrorState: (control) => !!control && control.invalid && (control.touched || control.dirty),
+  };
 
   readonly subjectSearch = signal('');
   readonly teacherSearch = signal('');
@@ -117,7 +140,23 @@ export class CourseEditComponent implements OnInit {
         Validators.pattern(/^\d+$/),
       ],
     }),
+    dayOfWeek: new FormControl<DayOfWeek | null>(null),
+    timeStart: new FormControl('', { nonNullable: true }),
+    timeEnd: new FormControl('', { nonNullable: true, validators: [timeRange] }),
+    meetingRoom: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(MEETING_ROOM_MAX_LENGTH)],
+    }),
   });
+
+  constructor() {
+    // The end-time error depends on the start time, so it is re-evaluated when the start changes.
+    this.form.controls.timeStart.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      const timeEnd = this.form.controls.timeEnd;
+      timeEnd.updateValueAndValidity();
+      if (timeEnd.hasError('timeRange')) timeEnd.markAsTouched();
+    });
+  }
 
   ngOnInit(): void {
     this.form.disable();
@@ -155,6 +194,12 @@ export class CourseEditComponent implements OnInit {
     this.form.controls.subjectId.setValue(subjectId);
     this.form.controls.teacherId.setValue(teacherId);
     this.form.controls.credits.setValue(this.data.credits ?? 0);
+    this.form.controls.dayOfWeek.setValue(
+      WEEKDAY_OPTIONS.find((option) => option.value === this.data.dayOfWeek)?.value ?? null
+    );
+    this.form.controls.timeStart.setValue(toTimeInputValue(this.data.timeStart));
+    this.form.controls.timeEnd.setValue(toTimeInputValue(this.data.timeEnd));
+    this.form.controls.meetingRoom.setValue(this.data.meetingRoom ?? '');
 
     if (subjectId != null) {
       const s = this.subjects().find((x) => x.id === subjectId);
@@ -236,7 +281,8 @@ export class CourseEditComponent implements OnInit {
     if (this.form.invalid || this.saving() || this.loadFailed()) return;
 
     const courseId = this.data.id;
-    const { subjectId, teacherId, credits } = this.form.getRawValue();
+    const { subjectId, teacherId, credits, dayOfWeek, timeStart, timeEnd, meetingRoom } =
+      this.form.getRawValue();
     const cycle = this.currentCycle();
     if (courseId == null || subjectId == null || teacherId == null || cycle == null) return;
 
@@ -252,6 +298,10 @@ export class CourseEditComponent implements OnInit {
       teacher: selectedTeacher,
       cycle,
       credits,
+      dayOfWeek,
+      timeStart: this.resolveTime(timeStart, this.data.timeStart),
+      timeEnd: this.resolveTime(timeEnd, this.data.timeEnd),
+      meetingRoom: meetingRoom.trim() || null,
     };
 
     this.saving.set(true);
@@ -272,6 +322,14 @@ export class CourseEditComponent implements OnInit {
           showSaveError(this.form, err, ERROR_MESSAGE, this.snackBar);
         },
       });
+  }
+
+  /**
+   * The time input only holds hours and minutes, so a time the user did not change is sent exactly
+   * as it came (keeping any stored seconds); a changed or cleared one is converted or sent as null.
+   */
+  private resolveTime(inputValue: string, original: string | null | undefined): string | null {
+    return inputValue === toTimeInputValue(original) ? (original ?? null) : toApiTime(inputValue);
   }
 
   onCancel(): void {

@@ -15,8 +15,18 @@
   padding-top: 8px;
 }
 
-.course-edit__spinner {
-  display: inline-block;
-  margin-right: 8px;
-  vertical-align: middle;
+// Day, start time and end time stay on one row at any dialog width.
+.course-edit__schedule-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 8px;
+
+  > mat-form-field {
+    min-width: 0;
+  }
+
+  // The range message is too long for the narrow time field, so it spans the whole row.
+  > .course-edit__row-error {
+    grid-column: 1 / -1;
+  }
 }

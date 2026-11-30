@@ -1,0 +1,82 @@
+<section class="saved-reports" data-testid="saved-reports-page">
+  @if (loading()) {
+    <div class="saved-reports__loading" role="status" aria-busy="true" data-testid="saved-reports-loading">
+      <mat-progress-spinner mode="indeterminate" diameter="48" />
+    </div>
+  } @else if (loadFailed()) {
+    <!-- The failure is reported by the snackbar or the auth interceptor; nothing else is rendered. -->
+  } @else if (reports().length === 0) {
+    <div class="saved-reports__empty" data-testid="saved-reports-empty">
+      <mat-icon aria-hidden="true">inbox</mat-icon>
+      <p class="mat-body-large">{{ noSavedReportsMessage }}</p>
+    </div>
+  } @else {
+    <mat-card class="saved-reports__card" data-testid="saved-report-card">
+      <!-- DOM order (field, actions, details) is the tab and reading order on every layout. -->
+      <mat-card-content class="saved-reports__layout">
+        <mat-form-field appearance="outline" class="saved-reports__field">
+          <mat-label>Reporte</mat-label>
+          <mat-select
+            [value]="selectedReportId()"
+            (selectionChange)="onSelect($event.value)"
+            data-testid="saved-reports-select"
+          >
+            @for (report of reports(); track report.id) {
+              <mat-option [value]="report.id">{{ report.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (selectedReport(); as report) {
+          <div class="saved-reports__actions" data-testid="saved-report-actions">
+            <button
+              mat-flat-button
+              type="button"
+              data-testid="saved-report-run-btn"
+              [disabled]="executing()"
+              (click)="onRun()"
+            >
+              @if (executing()) {
+                <mat-progress-spinner
+                  mode="indeterminate"
+                  diameter="18"
+                  class="button-spinner"
+                  aria-hidden="true"
+                />
+              }
+              {{ executing() ? 'Ejecutando…' : 'Ejecutar' }}
+            </button>
+            <button mat-stroked-button type="button" data-testid="saved-report-update-btn" (click)="onUpdate()">
+              Actualizar
+            </button>
+            <button
+              mat-stroked-button
+              class="danger-button"
+              type="button"
+              data-testid="saved-report-delete-btn"
+              (click)="onDelete()"
+            >
+              Borrar
+            </button>
+          </div>
+
+          <div class="saved-reports__details" data-testid="saved-report-details">
+            <h2 mat-card-title class="saved-reports__name" data-testid="saved-report-name">{{ report.name }}</h2>
+            <p class="saved-reports__description mat-body-large" data-testid="saved-report-description">{{
+              selectedDescription()
+            }}</p>
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    @if (result(); as report) {
+      <app-report-result
+        class="saved-reports__result"
+        data-testid="saved-report-result"
+        [result]="report"
+        [showInterpretation]="false"
+      />
+    }
+  }
+</section>

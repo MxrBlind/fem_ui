@@ -273,6 +273,10 @@ describe('CourseEditComponent', () => {
         teacher: makeTeacher(1),
         cycle,
         credits: 7,
+        dayOfWeek: null,
+        timeStart: null,
+        timeEnd: null,
+        meetingRoom: null,
       });
 
       const updated: CourseDto = { ...data, credits: 7 };
@@ -284,6 +288,31 @@ describe('CourseEditComponent', () => {
         expect.objectContaining({ duration: 3000 })
       );
       expect(dialogRef.close).toHaveBeenCalledWith(updated);
+    });
+
+    it('keeps the course schedule fields in the PUT payload so saving never clears them', () => {
+      const data = makeCourse({
+        dayOfWeek: 'TUESDAY',
+        timeStart: '20:00:00',
+        timeEnd: '22:00:00',
+        meetingRoom: 'Aula 3',
+      });
+      const { fixture, http } = setup({ data });
+      fixture.componentInstance.form.controls.credits.setValue(7);
+      fixture.componentInstance.onSubmit();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/api/course/${data.id}?includeDependencies=true`
+      );
+      expect(req.request.body).toEqual(
+        expect.objectContaining({
+          dayOfWeek: 'TUESDAY',
+          timeStart: '20:00:00',
+          timeEnd: '22:00:00',
+          meetingRoom: 'Aula 3',
+        })
+      );
+      req.flush({ ...data, credits: 7 });
     });
 
     it('keeps the dialog open and shows the error snackbar on failure', () => {
@@ -340,6 +369,344 @@ describe('CourseEditComponent', () => {
       fixture.componentInstance.onSubmit();
       http.expectNone(
         `${environment.apiBaseUrl}/api/course/${data.id}?includeDependencies=true`
+      );
+    });
+  });
+
+  describe('schedule inputs', () => {
+    const scheduledCourse = (): CourseDto =>
+      makeCourse({
+        dayOfWeek: 'TUESDAY',
+        timeStart: '20:00:00',
+        timeEnd: '21:30:00',
+        meetingRoom: 'Salón 3',
+      });
+
+    function putBody(h: Harness): CourseDto {
+      h.fixture.componentInstance.onSubmit();
+      const req = h.http.expectOne(
+        `${environment.apiBaseUrl}/api/course/${h.data.id}?includeDependencies=true`
+      );
+      const body = req.request.body as CourseDto;
+      req.flush(body);
+      return body;
+    }
+
+    describe('prefill', () => {
+      it('fills the four controls from the injected CourseDto', () => {
+        const { fixture } = setup({ data: scheduledCourse() });
+        const c = fixture.componentInstance.form.controls;
+        expect(c.dayOfWeek.value).toBe('TUESDAY');
+        expect(c.timeStart.value).toBe('20:00');
+        expect(c.timeEnd.value).toBe('21:30');
+        expect(c.meetingRoom.value).toBe('Salón 3');
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it.each([
+        ['null values', { dayOfWeek: null, timeStart: null, timeEnd: null, meetingRoom: null }],
+        ['missing values', {}],
+      ])('leaves the inputs empty for a course with %s', (_name, overrides) => {
+        const { fixture } = setup({ data: makeCourse(overrides) });
+        const c = fixture.componentInstance.form.controls;
+        expect(c.dayOfWeek.value).toBeNull();
+        expect(c.timeStart.value).toBe('');
+        expect(c.timeEnd.value).toBe('');
+        expect(c.meetingRoom.value).toBe('');
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it('treats an unrecognized stored weekday as no day', () => {
+        const data = makeCourse({ dayOfWeek: 'FUNDAY' as unknown as CourseDto['dayOfWeek'] });
+        const { fixture } = setup({ data });
+        expect(fixture.componentInstance.form.controls.dayOfWeek.value).toBeNull();
+      });
+    });
+
+    describe('rendering', () => {
+      it('labels the four fields and uses time inputs for both times', () => {
+        const { fixture } = setup({ data: scheduledCourse() });
+        const el = fixture.nativeElement as HTMLElement;
+        const labels = Array.from(el.querySelectorAll('mat-label')).map((l) =>
+          l.textContent?.trim()
+        );
+        expect(labels).toEqual(
+          expect.arrayContaining(['Día', 'Hora de inicio', 'Hora de fin', 'Salón'])
+        );
+        expect(el.querySelector('input[formControlName="timeStart"]')?.getAttribute('type')).toBe(
+          'time'
+        );
+        expect(el.querySelector('input[formControlName="timeEnd"]')?.getAttribute('type')).toBe(
+          'time'
+        );
+      });
+
+      it('puts the day and both times in one row and the room outside it', () => {
+        const { fixture } = setup();
+        const el = fixture.nativeElement as HTMLElement;
+        const row = el.querySelector('.course-edit__schedule-row') as HTMLElement;
+        expect(row).not.toBeNull();
+        expect(row.querySelector('mat-select[formControlName="dayOfWeek"]')).not.toBeNull();
+        expect(row.querySelector('input[formControlName="timeStart"]')).not.toBeNull();
+        expect(row.querySelector('input[formControlName="timeEnd"]')).not.toBeNull();
+        expect(row.querySelector('input[formControlName="meetingRoom"]')).toBeNull();
+        expect(el.querySelector('input[formControlName="meetingRoom"]')).not.toBeNull();
+      });
+
+      it('limits the meeting room input to 200 characters', () => {
+        const { fixture } = setup();
+        const input = fixture.nativeElement.querySelector(
+          'input[formControlName="meetingRoom"]'
+        ) as HTMLInputElement;
+        expect(input.getAttribute('maxlength')).toBe('200');
+      });
+
+      it('lists "Sin día" and then the seven weekdays in the dropdown', async () => {
+        const { fixture } = setup();
+        const trigger = fixture.nativeElement.querySelector(
+          'mat-select[formControlName="dayOfWeek"] .mat-mdc-select-trigger'
+        ) as HTMLElement;
+        trigger.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const options = Array.from(document.querySelectorAll('mat-option')).map((o) =>
+          o.textContent?.trim()
+        );
+        expect(options).toEqual([
+          'Sin día',
+          'Lunes',
+          'Martes',
+          'Miércoles',
+          'Jueves',
+          'Viernes',
+          'Sábado',
+          'Domingo',
+        ]);
+      });
+    });
+
+    describe('meeting room validation', () => {
+      it('accepts 200 characters and rejects 201', () => {
+        const { fixture } = setup();
+        const control = fixture.componentInstance.form.controls.meetingRoom;
+        control.setValue('a'.repeat(200));
+        expect(control.valid).toBe(true);
+        control.setValue('a'.repeat(201));
+        expect(control.hasError('maxlength')).toBe(true);
+        expect(fixture.componentInstance.form.invalid).toBe(true);
+      });
+    });
+
+    describe('start time cannot be later than end time', () => {
+      function setTimes(fixture: ComponentFixture<CourseEditComponent>, start: string, end: string) {
+        const c = fixture.componentInstance.form.controls;
+        c.timeStart.setValue(start);
+        c.timeEnd.setValue(end);
+        fixture.detectChanges();
+        return c;
+      }
+
+      it('flags the end time and shows the message when start is later than end', () => {
+        const { fixture } = setup();
+        const c = setTimes(fixture, '10:00', '09:00');
+        c.timeEnd.markAsTouched();
+        fixture.detectChanges();
+        expect(c.timeEnd.hasError('timeRange')).toBe(true);
+        expect(fixture.componentInstance.form.invalid).toBe(true);
+        expect(fixture.nativeElement.textContent).toContain(
+          'La hora de inicio no puede ser posterior a la hora de fin.'
+        );
+      });
+
+      it.each([
+        ['equal times', '09:00', '09:00'],
+        ['only the start filled', '10:00', ''],
+        ['only the end filled', '', '09:00'],
+        ['both empty', '', ''],
+      ])('accepts %s', (_name, start, end) => {
+        const { fixture } = setup();
+        const c = setTimes(fixture, start, end);
+        expect(c.timeEnd.hasError('timeRange')).toBe(false);
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it('clears the error when only the start time is fixed', () => {
+        const { fixture } = setup();
+        const c = setTimes(fixture, '10:00', '09:00');
+        expect(c.timeEnd.hasError('timeRange')).toBe(true);
+        c.timeStart.setValue('08:00');
+        expect(c.timeEnd.hasError('timeRange')).toBe(false);
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it('shows the message as soon as the user types an inverted end time, without leaving the field', () => {
+        const { fixture } = setup({ data: makeCourse({ timeStart: '10:00:00' }) });
+        const input = fixture.nativeElement.querySelector(
+          'input[formControlName="timeEnd"]'
+        ) as HTMLInputElement;
+        input.value = '09:00';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(fixture.componentInstance.form.controls.timeEnd.touched).toBe(false);
+        expect(fixture.nativeElement.textContent).toContain(
+          'La hora de inicio no puede ser posterior a la hora de fin.'
+        );
+      });
+
+      it('renders the range message as a full-width item of the row, outside the narrow field, and relates it to the end input', () => {
+        const { fixture } = setup({ data: makeCourse({ timeStart: '10:00:00', timeEnd: '09:00:00' }) });
+        fixture.componentInstance.form.controls.timeEnd.markAsDirty();
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const message = el.querySelector('#course-edit-time-range-error') as HTMLElement;
+        expect(message).not.toBeNull();
+        expect(message.parentElement?.classList.contains('course-edit__schedule-row')).toBe(true);
+        expect(message.closest('mat-form-field')).toBeNull();
+        const endInput = el.querySelector('input[formControlName="timeEnd"]') as HTMLInputElement;
+        expect(endInput.getAttribute('aria-describedby')).toContain('course-edit-time-range-error');
+        expect(endInput.getAttribute('aria-invalid')).toBe('true');
+      });
+
+      it('raises the error and shows it when only the start time changes', () => {
+        const { fixture } = setup({
+          data: makeCourse({ timeStart: '08:00:00', timeEnd: '09:00:00' }),
+        });
+        const c = fixture.componentInstance.form.controls;
+        expect(c.timeEnd.hasError('timeRange')).toBe(false);
+        c.timeStart.setValue('11:00');
+        fixture.detectChanges();
+        expect(c.timeEnd.hasError('timeRange')).toBe(true);
+        expect(c.timeEnd.touched).toBe(true);
+        expect(fixture.nativeElement.textContent).toContain(
+          'La hora de inicio no puede ser posterior a la hora de fin.'
+        );
+      });
+
+      it('disables Actualizar while the range is invalid and sends no request', () => {
+        const { fixture, http, data } = setup();
+        setTimes(fixture, '10:00', '09:00');
+        const button = Array.from(
+          fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>
+        ).find((b) => b.textContent?.includes('Actualizar')) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        fixture.componentInstance.onSubmit();
+        http.expectNone(`${environment.apiBaseUrl}/api/course/${data.id}?includeDependencies=true`);
+      });
+    });
+
+    describe('PUT payload', () => {
+      it('sends the weekday enum, the times as HH:mm:ss and the room', () => {
+        const h = setup();
+        const c = h.fixture.componentInstance.form.controls;
+        c.dayOfWeek.setValue('MONDAY');
+        c.timeStart.setValue('18:30');
+        c.timeEnd.setValue('20:00');
+        c.meetingRoom.setValue('Aula 2');
+        expect(putBody(h)).toEqual(
+          expect.objectContaining({
+            dayOfWeek: 'MONDAY',
+            timeStart: '18:30:00',
+            timeEnd: '20:00:00',
+            meetingRoom: 'Aula 2',
+          })
+        );
+      });
+
+      it('sends four nulls when a full schedule is cleared', () => {
+        const h = setup({ data: scheduledCourse() });
+        const c = h.fixture.componentInstance.form.controls;
+        c.dayOfWeek.setValue(null);
+        c.timeStart.setValue('');
+        c.timeEnd.setValue('');
+        c.meetingRoom.setValue('');
+        expect(putBody(h)).toEqual(
+          expect.objectContaining({
+            dayOfWeek: null,
+            timeStart: null,
+            timeEnd: null,
+            meetingRoom: null,
+          })
+        );
+      });
+
+      it('sends an unchanged time as it came, so stored seconds are kept', () => {
+        const h = setup({ data: makeCourse({ timeStart: '09:00:30', timeEnd: '10:00:00' }) });
+        h.fixture.componentInstance.form.controls.credits.setValue(7);
+        expect(putBody(h)).toEqual(
+          expect.objectContaining({ timeStart: '09:00:30', timeEnd: '10:00:00' })
+        );
+      });
+
+      it('sends a changed time with seconds 00', () => {
+        const h = setup({ data: makeCourse({ timeStart: '09:00:30', timeEnd: '11:00:00' }) });
+        h.fixture.componentInstance.form.controls.timeStart.setValue('10:15');
+        expect(putBody(h)).toEqual(expect.objectContaining({ timeStart: '10:15:00' }));
+      });
+
+      it('sends null for a stored time that cannot be read and was not touched', () => {
+        const h = setup({ data: makeCourse({ timeStart: null, timeEnd: null }) });
+        expect(putBody(h)).toEqual(expect.objectContaining({ timeStart: null, timeEnd: null }));
+      });
+
+      it('sends null for a room with only spaces and trims a padded one', () => {
+        const spaces = setup();
+        spaces.fixture.componentInstance.form.controls.meetingRoom.setValue('   ');
+        expect(putBody(spaces).meetingRoom).toBeNull();
+        TestBed.resetTestingModule();
+
+        const padded = setup();
+        padded.fixture.componentInstance.form.controls.meetingRoom.setValue('  Aula 2  ');
+        expect(putBody(padded).meetingRoom).toBe('Aula 2');
+      });
+
+      it('sends null for an unrecognized stored weekday', () => {
+        const data = makeCourse({ dayOfWeek: 'FUNDAY' as unknown as CourseDto['dayOfWeek'] });
+        expect(putBody(setup({ data })).dayOfWeek).toBeNull();
+      });
+
+      it('leaves the other payload fields unchanged', () => {
+        const h = setup({ data: scheduledCourse() });
+        const body = putBody(h);
+        expect(body).toEqual({
+          ...h.data,
+          subject: makeSubject(10),
+          teacher: makeTeacher(1),
+          cycle,
+          credits: 4,
+        });
+      });
+    });
+
+    describe('server field errors', () => {
+      it.each(['dayOfWeek', 'timeStart', 'timeEnd', 'meetingRoom'] as const)(
+        'shows the %s error under its control, keeps the values and the dialog open',
+        (field) => {
+          const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+          const h = setup({ data: scheduledCourse() });
+          h.fixture.componentInstance.onSubmit();
+          h.http
+            .expectOne(`${environment.apiBaseUrl}/api/course/${h.data.id}?includeDependencies=true`)
+            .flush(
+              {
+                status: 400,
+                error: 'Bad Request',
+                message: 'Validation failed',
+                code: 'VALIDATION_FAILED',
+                fieldErrors: [{ field, message: `Server rejects ${field}` }],
+              },
+              { status: 400, statusText: 'Bad Request' }
+            );
+          h.fixture.detectChanges();
+
+          const controls = h.fixture.componentInstance.form.controls;
+          expect(controls[field].getError('server')).toBe(`Server rejects ${field}`);
+          expect(h.fixture.nativeElement.textContent).toContain(`Server rejects ${field}`);
+          expect(h.snackOpen).not.toHaveBeenCalled();
+          expect(h.dialogRef.close).not.toHaveBeenCalled();
+          expect(h.fixture.componentInstance.form.enabled).toBe(true);
+          expect(controls.timeStart.value).toBe('20:00');
+          errSpy.mockRestore();
+        }
       );
     });
   });

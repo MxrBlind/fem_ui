@@ -27,6 +27,7 @@ import { finalize, of } from 'rxjs';
 import { catchError, filter, switchMap } from 'rxjs/operators';
 
 import { HasRoleDirective } from '@core/auth/has-role.directive';
+import { SCHEDULE_WARNING_MESSAGE } from '@core/services/course-schedule';
 import { CourseService } from '@core/services/course.service';
 import { CycleService } from '@core/services/cycle.service';
 import { CycleDto } from '@features/enrollments/models/cycle.model';
@@ -75,9 +76,12 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly scheduleWarningMessage = SCHEDULE_WARNING_MESSAGE;
+
   readonly displayedColumns = [
     'id',
     'subjectDescription',
+    'schedule',
     'credits',
     'teacherFullName',
     'categoryTitle',
@@ -101,6 +105,7 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
   readonly excelColumns: ExcelExportColumn<CourseRow>[] = [
     { header: 'ID', key: 'id', value: (r) => r.id, width: 8 },
     { header: 'Nombre del curso', key: 'subjectDescription', value: (r) => r.subjectDescription },
+    { header: 'Impartido', key: 'schedule', value: (r) => r.schedule.label },
     { header: 'Créditos', key: 'credits', value: (r) => r.credits },
     { header: 'Profesor', key: 'teacherFullName', value: (r) => r.teacherFullName },
     { header: 'Categoría', key: 'categoryTitle', value: (r) => r.categoryTitle },
@@ -124,6 +129,7 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
       const haystack = [
         String(row.id),
         row.subjectDescription,
+        row.schedule.label,
         String(row.credits),
         row.teacherFullName,
         row.categoryTitle,
@@ -133,6 +139,13 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
         .toLowerCase();
       return haystack.includes(filter);
     };
+
+    // The schedule column sorts by weekday then time, not by its text (Domingo would come first).
+    const defaultSortingDataAccessor = this.dataSource.sortingDataAccessor;
+    this.dataSource.sortingDataAccessor = (row: CourseRow, sortHeaderId: string) =>
+      sortHeaderId === 'schedule'
+        ? row.schedule.sortKey
+        : defaultSortingDataAccessor(row, sortHeaderId);
 
     effect(() => {
       this.dataSource.filter = this.filterText().trim().toLowerCase();
@@ -187,7 +200,7 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
   onCreate(): void {
     const ref = this.dialog.open<CourseNewComponent, unknown, CourseDto>(
       CourseNewComponent,
-      { width: '480px', autoFocus: 'first-tabbable' }
+      { width: '560px', autoFocus: 'first-tabbable' }
     );
     ref
       .afterClosed()
@@ -201,7 +214,7 @@ export class CurrentCycleListComponent implements OnInit, AfterViewInit {
   onEdit(row: CourseRow): void {
     const ref = this.dialog.open<CourseEditComponent, CourseDto, CourseDto>(
       CourseEditComponent,
-      { width: '480px', autoFocus: 'first-tabbable', data: row.raw }
+      { width: '560px', autoFocus: 'first-tabbable', data: row.raw }
     );
     ref
       .afterClosed()

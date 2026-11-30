@@ -22,6 +22,7 @@ describe('CourseDeleteConfirmComponent', () => {
     teacherFullName: 'Ana Pérez Ruiz',
     categoryTitle: 'Núcleo',
     levelTitle: 'Básico',
+    schedule: { label: 'Martes, 8:00 P.M.', state: 'complete', sortKey: 2641 },
     raw: {} as CourseRow['raw'],
   };
 

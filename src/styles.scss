@@ -47,6 +47,15 @@ html {
     )
   );
 
+  // Brand colors that no Material system token (`--mat-sys-*`) expresses and
+  // that must stay exact. Declared once here and only read with `var()` in
+  // component styles, never as hex literals or Sass color variables. Use a
+  // `--mat-sys-*` token whenever one fits. These are light-mode values (the app
+  // pins `color-scheme: light`).
+  --app-login-welcome-bg: #0f88cf;
+  --app-profile-avatar-bg: #8da9dc;
+  --app-profile-avatar-fg: #3c5280;
+
   // Berry uses rounded rectangles (~8px) instead of the M3 pill/large radii.
   @include mat.button-overrides(
     (
@@ -131,4 +140,36 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+// Red outlined button for destructive actions (e.g. "Borrar"). Angular
+// Material M3 ignores the `color="warn"` input on buttons, so the red comes
+// from the outlined-button tokens fed with the theme's error color. Apply it
+// to a `mat-stroked-button`; it sets only the outlined tokens, so it has no
+// effect on other button variants.
+.danger-button {
+  @include mat.button-overrides(
+    (
+      outlined-label-text-color: var(--mat-sys-error),
+      outlined-outline-color: var(--mat-sys-error),
+      outlined-state-layer-color: var(--mat-sys-error),
+      outlined-ripple-color: color-mix(in srgb, var(--mat-sys-error) 12%, transparent),
+    )
+  );
+}
+
+// Spinner inside a button, shown next to the button's text label while a
+// request is in flight. Gives the spinner an 8px gap to the label and aligns it
+// vertically with the text, so it never overlaps the label. Apply it to the
+// `mat-progress-spinner` together with `aria-hidden="true"` (the label is what
+// screen readers announce). It sets no color or size: those come from the theme
+// and the `diameter` input. Not for a spinner that replaces the label (login).
+// The selector is qualified with the element name on purpose: Material sets
+// `display: block` on `.mat-mdc-progress-spinner` with a single-class selector
+// and injects it after this file, so a bare class would lose and the spinner
+// would sit on top of the label.
+mat-progress-spinner.button-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
 }
