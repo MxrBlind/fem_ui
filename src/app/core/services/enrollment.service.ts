@@ -34,6 +34,11 @@ export class EnrollmentService {
     return this.http.get<EnrollmentDto[]>(`${this.baseUrl}/cycle/${cycleId}`);
   }
 
+  // ADMIN only. Every enrollment of the user across all cycles, newest cycle first.
+  listByStudent(studentId: number): Observable<EnrollmentDto[]> {
+    return this.http.get<EnrollmentDto[]>(`${this.baseUrl}/student/${studentId}`);
+  }
+
   selfEnroll(payload: SelfEnrollmentRequest): Observable<SelfEnrollmentResult> {
     return this.http.post<SelfEnrollmentResult>(`${this.baseUrl}/self`, payload);
   }

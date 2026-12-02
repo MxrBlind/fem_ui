@@ -8,6 +8,7 @@ import { AuthService } from '@core/services/auth.service';
 import { ReportBuilderComponent } from '../reports/report-builder/report-builder.component';
 import { SavedReportsComponent } from '../reports/saved-reports/saved-reports.component';
 import { SelfEnrollmentComponent } from '../self-enrollment/self-enrollment/self-enrollment.component';
+import { StudentDetailComponent } from '../students/student-detail/student-detail.component';
 import { SHELL_ROUTES } from './shell.routes';
 
 describe('SHELL_ROUTES', () => {
@@ -39,6 +40,15 @@ describe('SHELL_ROUTES', () => {
     expect(route?.data?.['roles']).toEqual(['admin']);
     expect(route?.loadComponent).toBeDefined();
     expect(route?.canMatch?.length).toBeGreaterThan(0);
+  });
+
+  it('exposes the student detail page under "students/:id", admin-only', async () => {
+    const route = SHELL_ROUTES.find((r) => r.path === 'students/:id');
+    expect(route).toBeDefined();
+    expect(route?.data?.['roles']).toEqual(['admin']);
+    expect(route?.canMatch).toEqual([roleGuard]);
+    const loaded = await (route?.loadComponent as () => Promise<unknown>)();
+    expect(loaded).toBe(StudentDetailComponent);
   });
 
   it('exposes the self-enrollment page under the "preinscripciones" path, student-only', async () => {

@@ -22,6 +22,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { catchError, filter, finalize, of, switchMap } from 'rxjs';
 
 import { HasRoleDirective } from '@core/auth/has-role.directive';
@@ -38,27 +39,16 @@ import {
 } from '../student-delete-confirm/student-delete-confirm.component';
 import { StudentEditComponent } from '../student-edit/student-edit.component';
 import { StudentNewComponent } from '../student-new/student-new.component';
+import { STUDENT_FALLBACK, StudentRow, toStudentRow } from '../shared/student-row.utils';
 
 export const LOAD_ERROR_MESSAGE =
   'No se pudieron cargar los estudiantes. Intenta de nuevo más tarde.';
 export const DELETE_SUCCESS_MESSAGE = 'Registro eliminado';
 export const DELETE_ERROR_MESSAGE = 'Hubo un error con el registro';
-export const STUDENT_FALLBACK = '—';
 export const NO_LEVEL_LABEL = 'No asignado';
 
-export interface StudentRow {
-  id: number;
-  name: string;
-  parentLastName: string;
-  motherLastName: string;
-  /** Not shown in the table; still used by the delete confirmation summary. */
-  email: string;
-  /** Level title, or an empty string when the student has no assigned level. */
-  levelTitle: string;
-  phone: string;
-  church: string;
-  raw: UserDto;
-}
+export { STUDENT_FALLBACK } from '../shared/student-row.utils';
+export type { StudentRow } from '../shared/student-row.utils';
 
 @Component({
   selector: 'app-student-list',
@@ -78,6 +68,7 @@ export interface StudentRow {
     MatSortModule,
     MatTableModule,
     MatTooltipModule,
+    RouterLink,
     ExportToExcelButtonComponent,
   ],
   templateUrl: './student-list.component.html',
@@ -159,7 +150,7 @@ export class StudentListComponent implements OnInit, AfterViewInit {
       )
       .subscribe({
         next: (users) => {
-          const rows = users.map((u) => this.toRow(u));
+          const rows = users.map((u) => toStudentRow(u));
           this.rows.set(rows);
           this.dataSource.data = rows;
         },
@@ -206,7 +197,7 @@ export class StudentListComponent implements OnInit, AfterViewInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((created) => {
         if (!created) return;
-        const row = this.toRow(created);
+        const row = toStudentRow(created);
         this.rows.update((rows) => [row, ...rows]);
         this.dataSource.data = this.rows();
       });
@@ -227,7 +218,7 @@ export class StudentListComponent implements OnInit, AfterViewInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((updated) => {
         if (!updated) return;
-        const nextRow = this.toRow(updated);
+        const nextRow = toStudentRow(updated);
         this.rows.update((rows) =>
           rows.map((r) => (r.id === nextRow.id ? nextRow : r))
         );
@@ -270,31 +261,11 @@ export class StudentListComponent implements OnInit, AfterViewInit {
       )
       .subscribe((users) => {
         if (users === null) return;
-        const rows = users.map((u) => this.toRow(u));
+        const rows = users.map((u) => toStudentRow(u));
         this.rows.set(rows);
         this.dataSource.data = rows;
         this.snackBar.open(DELETE_SUCCESS_MESSAGE, 'Cerrar', { duration: 3000 });
       });
-  }
-
-  private toRow(user: UserDto): StudentRow {
-    const profile = user.profile ?? {};
-    return {
-      id: user.id,
-      name: this.fallback(profile.name),
-      parentLastName: this.fallback(profile.parentLastName),
-      motherLastName: this.fallback(profile.motherLastName),
-      email: this.fallback(profile.email),
-      levelTitle: user.level?.title?.trim() ?? '',
-      phone: this.fallback(profile.phone),
-      church: this.fallback(profile.church),
-      raw: user,
-    };
-  }
-
-  private fallback(value: string | null | undefined): string {
-    if (value === null || value === undefined) return STUDENT_FALLBACK;
-    return value.trim().length === 0 ? STUDENT_FALLBACK : value;
   }
 
   private exportCell(value: string): string {

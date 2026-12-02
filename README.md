@@ -12,6 +12,7 @@
 - **Role-based navigation** — a single `User` acts as `admin`, `principal`, `teacher`, or `student` depending on context. The shell sidenav and routes are gated per role, and each role lands on its own home (`admin`/`principal` → dashboard, `teacher` → courses, `student` → grades).
 - **Enrollment management** — list the current cycle's enrollments, create, edit (including grade capture), and delete enrollments, with confirmation dialogs and role-gated actions.
 - **Academic structure** — courses, cycles, subjects, categories, and levels backed by the API's catalog endpoints.
+- **Student detail** — admins open a student's page from the student list to see the profile and every enrollment across all cycles, edit or delete the student, edit or delete enrollments, download certificates and export the enrollments to Excel.
 - **Grades** — students can view their grades; grade reports and certificates are exposed by the API.
 
 The authoritative REST contract for all of the above lives in [`docs/api-spec.yml`](docs/api-spec.yml) (OpenAPI 3.0, `FEM Admin API`).
@@ -55,13 +56,13 @@ fem-front/
 │   │   │   ├── cycles/
 │   │   │   ├── current-cycle/
 │   │   │   ├── subjects/
-│   │   │   ├── students/
+│   │   │   ├── students/             # list, detail, new, edit, delete-confirm, shared row helpers
 │   │   │   ├── teachers/
 │   │   │   ├── grades/
 │   │   │   ├── enrollments/          # list, new, edit, delete-confirm, models
 │   │   │   ├── self-enrollment/      # Student pre-enrollment page + enrollment announcement
 │   │   │   └── reports/              # AI report builder, result table, save dialog, saved reports
-│   │   ├── shared/                   # Cross-feature building blocks (e.g. table-export)
+│   │   ├── shared/                   # Cross-feature building blocks (e.g. table-export, download)
 │   │   ├── app.config.ts             # Application providers
 │   │   ├── app.routes.ts             # Root routes (login + authenticated shell)
 │   │   └── app.ts / app.html         # Root component
