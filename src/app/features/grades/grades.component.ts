@@ -30,6 +30,7 @@ import { AuthService } from '@core/services/auth.service';
 import { resolveErrorMessage } from '@core/errors/error-messages';
 import { GradeService } from '@core/services/grade.service';
 import { GradeDto, GradeRow } from './models/grade.model';
+import { saveBlob } from '@shared/download/save-blob';
 import {
   ExcelExportColumn,
   ExcelExportConfig,
@@ -55,6 +56,13 @@ export function toGradeLabel(row: Pick<GradeRow, 'active' | 'grade'>): string {
   if (row.active) return GRADE_IN_PROGRESS_LABEL;
   if (row.grade < PASSING_GRADE) return GRADE_FAILED_LABEL;
   return String(row.grade);
+}
+
+/** Numeric sort value of a grade: any number, then "En curso", then "No aprobado". */
+export function gradeSortValue(row: Pick<GradeRow, 'active' | 'grade'>): number {
+  if (row.active) return SORT_SENTINEL_IN_PROGRESS;
+  if (row.grade < PASSING_GRADE) return SORT_SENTINEL_FAILED;
+  return row.grade;
 }
 
 export function isCertificateEnabled(row: Pick<GradeRow, 'active' | 'grade'>): boolean {
@@ -155,9 +163,7 @@ export class GradesComponent implements OnInit, AfterViewInit {
         case 'startDate':
           return new Date(row.startDate).getTime();
         case 'gradeLabel':
-          if (row.active) return SORT_SENTINEL_IN_PROGRESS;
-          if (row.grade < PASSING_GRADE) return SORT_SENTINEL_FAILED;
-          return row.grade;
+          return gradeSortValue(row);
         case 'courseName':
           return row.courseName;
         case 'teacherName':
@@ -239,7 +245,7 @@ export class GradesComponent implements OnInit, AfterViewInit {
         })
       )
       .subscribe({
-        next: (blob) => this.saveBlob(blob, `certificate_${row.enrollmentId}.pdf`),
+        next: (blob) => saveBlob(blob, `certificate_${row.enrollmentId}.pdf`),
         error: (err) => {
           console.error('[grades] failed to download certificate', err);
           this.snackBar.open(resolveErrorMessage(err, DOWNLOAD_ERROR_MESSAGE), 'Cerrar', {
@@ -248,20 +254,6 @@ export class GradesComponent implements OnInit, AfterViewInit {
           });
         },
       });
-  }
-
-  private saveBlob(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob);
-    try {
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
   }
 
   private toRow(dto: GradeDto): GradeRow {

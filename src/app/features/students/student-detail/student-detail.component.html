@@ -1,0 +1,196 @@
+<section class="student-detail">
+  <a mat-button routerLink="/students" class="student-detail__back" data-testid="student-detail-back">
+    <mat-icon>arrow_back</mat-icon>
+    Volver a estudiantes
+  </a>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando estudiante" />
+  }
+
+  @if (profile(); as view) {
+    <mat-card class="student-detail__card" data-testid="student-detail-card">
+      <mat-card-content class="student-detail__profile">
+        <div class="student-detail__avatar" aria-hidden="true" data-testid="student-detail-avatar">
+          @if (view.initials) {
+            <span class="student-detail__initials">{{ view.initials }}</span>
+          } @else {
+            <mat-icon>person</mat-icon>
+          }
+        </div>
+
+        <div class="student-detail__info">
+          @if (view.fullName) {
+            <h2 class="student-detail__name mat-headline-small" data-testid="student-detail-name">
+              {{ view.fullName }}
+            </h2>
+          }
+          @if (view.church) {
+            <p class="mat-body-medium" data-testid="student-detail-church">{{ view.church }}</p>
+          }
+          @if (view.email) {
+            <p class="mat-body-medium" data-testid="student-detail-email">{{ view.email }}</p>
+          }
+
+          <div class="student-detail__buttons">
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="student-detail-edit-btn"
+              [disabled]="deletingStudent()"
+              (click)="onEditStudent()"
+            >
+              Editar
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="danger-button"
+              data-testid="student-detail-delete-btn"
+              [disabled]="deletingStudent()"
+              (click)="onDeleteStudent()"
+            >
+              Eliminar
+            </button>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  <mat-card class="student-detail__enrollments">
+    <header class="student-detail__enrollments-header">
+      <h3 class="student-detail__enrollments-title mat-title-large">Inscripciones</h3>
+      <app-export-to-excel-button
+        data-testid="student-enrollments-export-btn"
+        [configFactory]="excelConfig"
+        [disabled]="exportDisabled()"
+      />
+    </header>
+
+    @if (showEmptyState()) {
+      <div class="student-detail__empty" data-testid="student-enrollments-empty">
+        <mat-icon>school</mat-icon>
+        <p class="mat-body-large">{{ emptyMessage }}</p>
+      </div>
+    } @else {
+      <div class="student-detail__table-wrapper">
+        <table
+          mat-table
+          matSort
+          [dataSource]="dataSource"
+          class="student-detail__table"
+          data-testid="student-enrollments-table"
+        >
+          <ng-container matColumnDef="course">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Curso</th>
+            <td mat-cell *matCellDef="let row">{{ row.courseName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="teacher">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Maestro</th>
+            <td mat-cell *matCellDef="let row">{{ row.teacherName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="cycle">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Ciclo</th>
+            <td mat-cell *matCellDef="let row">{{ row.cycleName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="startDate">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha de inicio</th>
+            <td mat-cell *matCellDef="let row">{{ row.startDateLabel }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="grade">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Calificación</th>
+            <td mat-cell *matCellDef="let row">
+              <span
+                data-testid="grade-status"
+                [matTooltip]="row.gradeTooltip"
+                [matTooltipDisabled]="!row.gradeTooltip"
+                >{{ row.gradeLabel }}</span
+              >
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>Acciones</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="row-actions">
+                @if (row.certificateEnabled) {
+                  @if (downloadingEnrollmentId() === row.id) {
+                    <mat-progress-spinner
+                      diameter="24"
+                      mode="indeterminate"
+                      data-testid="certificate-spinner"
+                      [attr.aria-label]="'Descargando certificado de ' + row.courseName"
+                    />
+                  } @else {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      matTooltip="Descargar certificado"
+                      data-testid="certificate-btn"
+                      [attr.aria-label]="'Descargar certificado de ' + row.courseName"
+                      (click)="onDownloadCertificate(row)"
+                    >
+                      <mat-icon>download</mat-icon>
+                    </button>
+                  }
+                } @else {
+                  <span [matTooltip]="row.certificateTooltip">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      disabled
+                      data-testid="certificate-btn-disabled"
+                      [attr.aria-label]="row.certificateTooltip + ': ' + row.courseName"
+                    >
+                      <mat-icon>download</mat-icon>
+                    </button>
+                  </span>
+                }
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Editar inscripción"
+                  data-testid="student-enrollment-edit-btn"
+                  [attr.aria-label]="'Editar inscripción de ' + row.courseName"
+                  (click)="onEditEnrollment(row)"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Eliminar inscripción"
+                  data-testid="student-enrollment-delete-btn"
+                  [attr.aria-label]="'Eliminar inscripción de ' + row.courseName"
+                  [disabled]="deletingEnrollmentId() === row.id"
+                  (click)="onDeleteEnrollment(row)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: displayedColumns"
+            data-testid="student-enrollment-row"
+          ></tr>
+        </table>
+
+        <mat-paginator
+          [pageSizeOptions]="[10, 25, 50]"
+          [pageSize]="10"
+          showFirstLastButtons
+          aria-label="Paginación de inscripciones"
+        />
+      </div>
+    }
+  </mat-card>
+</section>

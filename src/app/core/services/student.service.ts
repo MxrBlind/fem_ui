@@ -18,6 +18,10 @@ export class StudentService {
     });
   }
 
+  getById(id: number): Observable<UserDto> {
+    return this.http.get<UserDto>(`${this.baseUrl}/${id}`);
+  }
+
   create(payload: CreateStudentRequest): Observable<UserDto> {
     return this.http.post<UserDto>(this.baseUrl, payload);
   }
