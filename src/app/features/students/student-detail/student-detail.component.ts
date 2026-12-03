@@ -27,7 +27,6 @@ import { catchError, filter, finalize, of, switchMap } from 'rxjs';
 import { parseApiError } from '@core/errors/api-error';
 import { NOT_FOUND_MESSAGE, resolveErrorMessage } from '@core/errors/error-messages';
 import { UserDto } from '@core/models/auth.model';
-import { CycleService } from '@core/services/cycle.service';
 import { EnrollmentService, toRow } from '@core/services/enrollment.service';
 import { GradeService } from '@core/services/grade.service';
 import { StudentService } from '@core/services/student.service';
@@ -39,6 +38,7 @@ import { EnrollmentEditComponent } from '@features/enrollments/enrollment-edit/e
 import { EnrollmentDto } from '@features/enrollments/models/enrollment.model';
 import {
   DOWNLOAD_ERROR_MESSAGE,
+  GRADE_IN_PROGRESS_LABEL,
   gradeSortValue,
   isCertificateEnabled,
   toGradeLabel,
@@ -69,7 +69,17 @@ export const EMPTY_ENROLLMENTS_MESSAGE = 'El estudiante no tiene inscripciones.'
 export const DELETE_SUCCESS_MESSAGE = 'Registro eliminado';
 export const DELETE_ERROR_MESSAGE = 'Hubo un error con el registro';
 
+export const UPCOMING_LABEL = 'Próximo';
+export const IN_PROGRESS_TOOLTIP = 'Curso en progreso';
+export const UPCOMING_TOOLTIP = 'Curso futuro';
+export const CERTIFICATE_UNAVAILABLE_TOOLTIP = 'Certificado no disponible';
+
 const STUDENTS_ROUTE = ['/students'];
+// Grade sort: grades, then "En curso" (-1), "Próximo" (-1.5), "No aprobado" (-2, gradeSortValue).
+const SORT_IN_PROGRESS = -1;
+const SORT_UPCOMING = -1.5;
+
+export type EnrollmentStatus = 'in-progress' | 'upcoming' | 'finished';
 const DATE_FORMAT = 'dd/MM/yyyy';
 
 export interface StudentEnrollmentRow {
@@ -80,11 +90,14 @@ export interface StudentEnrollmentRow {
   startDate: string;
   /** `startDate` formatted `dd/MM/yyyy`, or the fallback dash. */
   startDateLabel: string;
-  /** In progress: `active` from the backend, or a course of the current cycle. */
-  active: boolean;
+  status: EnrollmentStatus;
   grade: number;
   gradeLabel: string;
+  /** Explains a status label; empty for a finished enrollment. */
+  gradeTooltip: string;
   certificateEnabled: boolean;
+  /** Why the certificate is unavailable; empty when it is enabled. */
+  certificateTooltip: string;
   raw: EnrollmentDto;
 }
 
@@ -122,7 +135,6 @@ export class StudentDetailComponent implements OnInit {
   private readonly studentService = inject(StudentService);
   private readonly enrollmentService = inject(EnrollmentService);
   private readonly gradeService = inject(GradeService);
-  private readonly cycleService = inject(CycleService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
@@ -189,9 +201,6 @@ export class StudentDetailComponent implements OnInit {
   }
 
   private studentId: number | null = null;
-  // Decides which enrollments are in progress: the backend sends no `active` flag today.
-  private currentCycleId: number | null = null;
-  private enrollmentDtos: EnrollmentDto[] = [];
 
   constructor() {
     this.dataSource.sortingDataAccessor = (row, columnId): string | number => {
@@ -205,7 +214,7 @@ export class StudentDetailComponent implements OnInit {
         case 'startDate':
           return new Date(row.startDate).getTime();
         case 'grade':
-          return gradeSortValue(row);
+          return statusSortValue(row);
         default:
           return '';
       }
@@ -221,7 +230,6 @@ export class StudentDetailComponent implements OnInit {
     this.studentId = id;
     this.loadStudent(id);
     this.loadEnrollments(id);
-    this.loadCurrentCycle();
   }
 
   onEditStudent(): void {
@@ -390,8 +398,9 @@ export class StudentDetailComponent implements OnInit {
       )
       .subscribe({
         next: (dtos) => {
-          this.enrollmentDtos = dtos;
-          this.refreshRows();
+          const rows = dtos.map(toEnrollmentRow);
+          this.enrollmentRows.set(rows);
+          this.dataSource.data = rows;
         },
         error: (err: unknown) => {
           const { status } = parseApiError(err);
@@ -402,27 +411,6 @@ export class StudentDetailComponent implements OnInit {
           }
         },
       });
-  }
-
-  // A failure only means no enrollment is "in progress" by cycle; it is not worth a message.
-  private loadCurrentCycle(): void {
-    this.cycleService
-      .getCurrent()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (cycle) => {
-          this.currentCycleId = cycle.id ?? null;
-          this.refreshRows();
-        },
-        error: (err: unknown) => this.warn('failed to load current cycle', err),
-      });
-  }
-
-  // Re-mapped on both responses, so their arrival order does not matter.
-  private refreshRows(): void {
-    const rows = this.enrollmentDtos.map((dto) => toEnrollmentRow(dto, this.currentCycleId));
-    this.enrollmentRows.set(rows);
-    this.dataSource.data = rows;
   }
 
   private leaveAsNotFound(): void {
@@ -440,14 +428,25 @@ export class StudentDetailComponent implements OnInit {
   }
 }
 
-function toEnrollmentRow(dto: EnrollmentDto, currentCycleId: number | null): StudentEnrollmentRow {
+/**
+ * In progress when flagged active or its cycle is current (current wins over open for
+ * enrollment), upcoming when its cycle is open for enrollment, otherwise finished.
+ * The backend sends no `active` on enrollments today; the cycle flags are embedded in each one.
+ */
+export function enrollmentStatus(dto: EnrollmentDto): EnrollmentStatus {
+  const cycle = dto.course?.cycle;
+  if (dto.active === true || cycle?.current === true) return 'in-progress';
+  if (cycle?.openForEnrollment === true) return 'upcoming';
+  return 'finished';
+}
+
+function toEnrollmentRow(dto: EnrollmentDto): StudentEnrollmentRow {
   const teacher = dto.course?.teacher?.profile;
-  const cycleId = dto.course?.cycle?.id;
-  // In progress: flagged active, or a course of the current cycle.
-  const active =
-    dto.active === true || (currentCycleId !== null && cycleId === currentCycleId);
+  const status = enrollmentStatus(dto);
   const grade = dto.grade ?? 0;
   const startDate = dto.startDate ?? '';
+  const finished = { active: false, grade };
+  const certificateEnabled = status === 'finished' && isCertificateEnabled(finished);
   return {
     id: dto.id ?? 0,
     courseName: orFallback(dto.course?.subject?.description),
@@ -460,12 +459,33 @@ function toEnrollmentRow(dto: EnrollmentDto, currentCycleId: number | null): Stu
     cycleName: orFallback(dto.course?.cycle?.description),
     startDate,
     startDateLabel: startDate ? formatDate(startDate, DATE_FORMAT, 'en-US') : STUDENT_FALLBACK,
-    active,
+    status,
     grade,
-    gradeLabel: toGradeLabel({ active, grade }),
-    certificateEnabled: isCertificateEnabled({ active, grade }),
+    gradeLabel:
+      status === 'in-progress'
+        ? GRADE_IN_PROGRESS_LABEL
+        : status === 'upcoming'
+          ? UPCOMING_LABEL
+          : toGradeLabel(finished),
+    gradeTooltip: statusTooltip(status),
+    certificateEnabled,
+    certificateTooltip: certificateEnabled
+      ? ''
+      : statusTooltip(status) || CERTIFICATE_UNAVAILABLE_TOOLTIP,
     raw: dto,
   };
+}
+
+function statusTooltip(status: EnrollmentStatus): string {
+  if (status === 'in-progress') return IN_PROGRESS_TOOLTIP;
+  if (status === 'upcoming') return UPCOMING_TOOLTIP;
+  return '';
+}
+
+function statusSortValue(row: StudentEnrollmentRow): number {
+  if (row.status === 'in-progress') return SORT_IN_PROGRESS;
+  if (row.status === 'upcoming') return SORT_UPCOMING;
+  return gradeSortValue({ active: false, grade: row.grade });
 }
 
 function nonBlank(value: string | null | undefined): string | null {

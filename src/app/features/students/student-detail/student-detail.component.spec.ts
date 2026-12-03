@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -16,7 +17,6 @@ import { GradeService } from '@core/services/grade.service';
 import { StudentService } from '@core/services/student.service';
 import { EnrollmentDeleteConfirmComponent } from '@features/enrollments/enrollment-delete-confirm/enrollment-delete-confirm.component';
 import { EnrollmentEditComponent } from '@features/enrollments/enrollment-edit/enrollment-edit.component';
-import { CycleDto } from '@features/enrollments/models/cycle.model';
 import { EnrollmentDto } from '@features/enrollments/models/enrollment.model';
 import { DOWNLOAD_ERROR_MESSAGE } from '@features/grades/grades.component';
 import { toStudentRow } from '../shared/student-row.utils';
@@ -27,8 +27,11 @@ import {
   DELETE_SUCCESS_MESSAGE,
   EMPTY_ENROLLMENTS_MESSAGE,
   ENROLLMENTS_LOAD_ERROR_MESSAGE,
+  IN_PROGRESS_TOOLTIP,
   STUDENT_LOAD_ERROR_MESSAGE,
   StudentDetailComponent,
+  UPCOMING_LABEL,
+  UPCOMING_TOOLTIP,
 } from './student-detail.component';
 
 function makeUser(overrides: Partial<UserDto> = {}): UserDto {
@@ -100,7 +103,6 @@ interface SetupOptions {
   id?: string;
   user$?: Observable<UserDto>;
   enrollments$?: Observable<EnrollmentDto[]>;
-  cycle$?: Observable<CycleDto>;
 }
 
 interface Harness {
@@ -130,12 +132,8 @@ function setup(options: SetupOptions = {}): Harness {
   const gradeService = {
     downloadCertificate: vi.fn(() => of(new Blob(['%PDF']))),
   };
-  // Default: a current cycle that none of the fixtures belongs to.
-  const cycleService = {
-    getCurrent: vi.fn(
-      () => options.cycle$ ?? of({ id: 99, description: 'C9', startDate: '', endDate: '' })
-    ),
-  };
+  // Provided only to prove the page never asks for a cycle.
+  const cycleService = { getCurrent: vi.fn() };
 
   TestBed.configureTestingModule({
     imports: [StudentDetailComponent],
@@ -681,70 +679,115 @@ describe('StudentDetailComponent', () => {
     });
   });
 
-  describe('enrollment in progress', () => {
-    const current: CycleDto = { id: 3, description: '2026-A', startDate: '', endDate: '' };
-    // ENROLLMENTS[0] (id 9) is in cycle 3 with grade 95 and active: false.
-    const withoutActive = ENROLLMENTS.map((e) => {
-      const copy = { ...e };
-      delete copy.active;
+  describe('enrollment status', () => {
+    function inCycle(
+      flags: { current?: boolean; openForEnrollment?: boolean },
+      overrides: Partial<EnrollmentDto> = {}
+    ): EnrollmentDto {
+      const base = makeEnrollment(overrides);
+      const copy: EnrollmentDto = {
+        ...base,
+        course: { ...base.course!, cycle: { ...base.course!.cycle, ...flags } },
+      };
+      if (!('active' in overrides)) delete copy.active;
       return copy;
-    });
+    }
 
-    it('requests the current cycle once', () => {
+    function gradeCell(fixture: ComponentFixture<unknown>, index: number): HTMLElement {
+      return all(fixture, 'student-enrollment-row')[index].querySelectorAll('td')[4] as HTMLElement;
+    }
+
+    it('never asks for a cycle', () => {
       const { cycleService } = setup();
-      expect(cycleService.getCurrent).toHaveBeenCalledTimes(1);
+      expect(cycleService.getCurrent).not.toHaveBeenCalled();
     });
 
-    it('marks a current-cycle enrollment without active as in progress', () => {
-      const { fixture, component } = setup({ enrollments$: of(withoutActive), cycle$: of(current) });
+    it('marks a current-cycle enrollment as in progress', () => {
+      const { fixture, component } = setup({
+        enrollments$: of([inCycle({ current: true, openForEnrollment: false }, { grade: 95 })]),
+      });
+      const row = component.dataSource.data[0];
+      expect(row.status).toBe('in-progress');
       expect(rowCells(fixture, 0)[4]).toBe('En curso');
-      expect(component.dataSource.data[0].certificateEnabled).toBe(false);
-      expect(component.dataSource.sortingDataAccessor(component.dataSource.data[0], 'grade')).toBe(-1);
+      expect(row.gradeTooltip).toBe(IN_PROGRESS_TOOLTIP);
+      expect(row.certificateEnabled).toBe(false);
+      expect(row.certificateTooltip).toBe(IN_PROGRESS_TOOLTIP);
+      expect(el(fixture, 'certificate-btn')).toBeNull();
     });
 
-    it('keeps past-cycle enrollments finished', () => {
-      const { fixture, component } = setup({ enrollments$: of(withoutActive), cycle$: of(current) });
-      // id 8 (cycle 2, grade 0) and id 7 (cycle 1, grade 60) have no active flag here.
-      expect(rowCells(fixture, 1)[4]).toBe('No aprobado');
-      expect(rowCells(fixture, 2)[4]).toBe('No aprobado');
-      expect(component.dataSource.data[2].certificateEnabled).toBe(false);
+    it('marks an open-for-enrollment enrollment as upcoming instead of "No aprobado"', () => {
+      const { fixture, component } = setup({
+        enrollments$: of([inCycle({ current: false, openForEnrollment: true }, { grade: 0 })]),
+      });
+      const row = component.dataSource.data[0];
+      expect(row.status).toBe('upcoming');
+      expect(rowCells(fixture, 0)[4]).toBe(UPCOMING_LABEL);
+      expect(row.gradeTooltip).toBe(UPCOMING_TOOLTIP);
+      expect(row.certificateEnabled).toBe(false);
+      expect(row.certificateTooltip).toBe(UPCOMING_TOOLTIP);
     });
 
-    it('still honours active: true outside the current cycle', () => {
-      const { fixture } = setup({ cycle$: of(current) });
-      // id 8 is active: true in cycle 2.
-      expect(rowCells(fixture, 1)[4]).toBe('En curso');
-    });
-
-    it('enables the certificate of a passed past-cycle enrollment', () => {
-      const past = [makeEnrollment({ id: 4, grade: 85, active: undefined })];
+    it('lets current win when both flags are true', () => {
       const { component } = setup({
-        enrollments$: of(past),
-        cycle$: of({ ...current, id: 10 }),
+        enrollments$: of([inCycle({ current: true, openForEnrollment: true })]),
       });
-      expect(component.dataSource.data[0].gradeLabel).toBe('85');
-      expect(component.dataSource.data[0].certificateEnabled).toBe(true);
+      expect(component.dataSource.data[0].status).toBe('in-progress');
     });
 
-    it('re-labels the rows when the cycle arrives after the enrollments', () => {
-      const cycle$ = new Subject<CycleDto>();
-      const { fixture } = setup({ enrollments$: of(withoutActive), cycle$ });
-      expect(rowCells(fixture, 0)[4]).toBe('95');
-      cycle$.next(current);
-      cycle$.complete();
-      fixture.detectChanges();
-      expect(rowCells(fixture, 0)[4]).toBe('En curso');
+    it('lets active: true win over a cycle without flags', () => {
+      const { component } = setup({ enrollments$: of([inCycle({}, { active: true })]) });
+      expect(component.dataSource.data[0].status).toBe('in-progress');
     });
 
-    it('ignores a failed current-cycle request without a snackbar', () => {
-      const { fixture, snackOpen, warn } = setup({
-        enrollments$: of(withoutActive),
-        cycle$: throwError(() => httpError(409)),
+    it('keeps a past-cycle enrollment finished: grade, no tooltip, certificate by grade', () => {
+      const { fixture, component } = setup({
+        enrollments$: of([
+          inCycle({ current: false, openForEnrollment: false }, { id: 4, grade: 77 }),
+          inCycle({ current: false, openForEnrollment: false }, { id: 5, grade: 60 }),
+        ]),
       });
-      expect(snackOpen).not.toHaveBeenCalled();
-      expect(warn).toHaveBeenCalledWith('[StudentDetail] failed to load current cycle', 409);
-      expect(all(fixture, 'student-enrollment-row').length).toBe(3);
-      expect(rowCells(fixture, 0)[4]).toBe('95');
+      const [passed, failed] = component.dataSource.data;
+      expect(passed.status).toBe('finished');
+      expect(passed.gradeLabel).toBe('77');
+      expect(passed.gradeTooltip).toBe('');
+      expect(passed.certificateEnabled).toBe(true);
+      expect(failed.gradeLabel).toBe('No aprobado');
+      expect(failed.certificateEnabled).toBe(false);
+      expect(failed.certificateTooltip).toBe('Certificado no disponible');
+      expect(gradeCell(fixture, 1).textContent?.trim()).toBe('No aprobado');
+    });
+
+    it('binds the status tooltip to the grade label and to the disabled certificate', () => {
+      const { fixture } = setup({
+        enrollments$: of([inCycle({ openForEnrollment: true }, { grade: 0 }), inCycle({}, { grade: 85 })]),
+      });
+      const labels = fixture.debugElement.queryAll(By.css('[data-testid="grade-status"]'));
+      const upcomingLabel = labels[0].injector.get(MatTooltip);
+      expect(upcomingLabel.message).toBe(UPCOMING_TOOLTIP);
+      expect(upcomingLabel.disabled).toBe(false);
+      expect(labels[1].injector.get(MatTooltip).disabled).toBe(true);
+
+      const disabledCert = fixture.debugElement.query(
+        By.css('[data-testid="certificate-btn-disabled"]')
+      ).parent!;
+      expect(disabledCert.injector.get(MatTooltip).message).toBe(UPCOMING_TOOLTIP);
+    });
+
+    it('sorts "No aprobado" < "Próximo" < "En curso" < grades', () => {
+      const { component } = setup({
+        enrollments$: of([
+          inCycle({ current: true }, { id: 1, grade: 0 }),
+          inCycle({ openForEnrollment: true }, { id: 2, grade: 0 }),
+          inCycle({}, { id: 3, grade: 50 }),
+          inCycle({}, { id: 4, grade: 80 }),
+        ]),
+      });
+      const accessor = component.dataSource.sortingDataAccessor;
+      const values = component.dataSource.data.map((r) => Number(accessor(r, 'grade')));
+      const [inProgress, upcoming, failed, passed] = values;
+      expect(failed).toBeLessThan(upcoming);
+      expect(upcoming).toBeLessThan(inProgress);
+      expect(inProgress).toBeLessThan(passed);
     });
   });
 

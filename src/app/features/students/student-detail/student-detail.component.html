@@ -104,7 +104,14 @@
 
           <ng-container matColumnDef="grade">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Calificación</th>
-            <td mat-cell *matCellDef="let row">{{ row.gradeLabel }}</td>
+            <td mat-cell *matCellDef="let row">
+              <span
+                data-testid="grade-status"
+                [matTooltip]="row.gradeTooltip"
+                [matTooltipDisabled]="!row.gradeTooltip"
+                >{{ row.gradeLabel }}</span
+              >
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="actions">
@@ -132,13 +139,13 @@
                     </button>
                   }
                 } @else {
-                  <span matTooltip="Certificado no disponible">
+                  <span [matTooltip]="row.certificateTooltip">
                     <button
                       mat-icon-button
                       type="button"
                       disabled
                       data-testid="certificate-btn-disabled"
-                      [attr.aria-label]="'Certificado no disponible de ' + row.courseName"
+                      [attr.aria-label]="row.certificateTooltip + ': ' + row.courseName"
                     >
                       <mat-icon>download</mat-icon>
                     </button>
