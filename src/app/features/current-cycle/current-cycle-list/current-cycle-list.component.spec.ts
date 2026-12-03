@@ -263,7 +263,7 @@ describe('CurrentCycleListComponent', () => {
       const { fixture } = setup(admin, { courses: scheduleCourses() });
       const icon = warningIcon(fixture, 1);
       const el = icon.nativeElement as HTMLElement;
-      expect(el.textContent?.trim()).toBe('warning');
+      expect(el.textContent?.trim()).toBe('warning_amber');
       expect(el.getAttribute('role')).toBe('img');
       expect(el.getAttribute('tabindex')).toBe('0');
       expect(el.getAttribute('aria-label')).toBe(SCHEDULE_WARNING_MESSAGE);

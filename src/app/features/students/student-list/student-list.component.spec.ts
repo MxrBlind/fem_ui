@@ -486,7 +486,7 @@ describe('StudentListComponent', () => {
       expect(link.tagName).toBe('A');
       expect(link.getAttribute('aria-label')).toBe('Ver detalle del estudiante 42');
       expect(link.getAttribute('href')).toBe('/students/42');
-      expect(link.textContent).toContain('visibility');
+      expect(link.textContent).toContain('zoom_in');
     });
 
     it('clicking the link navigates to the detail page without a dialog or request', async () => {
