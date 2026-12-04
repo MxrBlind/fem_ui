@@ -177,4 +177,33 @@ describe('StudentService', () => {
       expect(errorStatus).toBe(500);
     });
   });
+
+  describe('getById', () => {
+    it('issues GET /api/user/{id} with no params and forwards the response', () => {
+      const user: UserDto = { id: 42, username: 'ana', profile: { name: 'Ana' } };
+      let received: UserDto | undefined;
+      service.getById(42).subscribe((u) => (received = u));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/user/42`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.keys()).toEqual([]);
+      req.flush(user);
+
+      expect(received).toEqual(user);
+    });
+
+    it('propagates a 404 as an HttpErrorResponse without emitting', () => {
+      let received: UserDto | undefined;
+      let errorStatus: number | undefined;
+      service.getById(999).subscribe({
+        next: (u) => (received = u),
+        error: (err: { status?: number }) => (errorStatus = err.status),
+      });
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/user/999`)
+        .flush({ code: 'ENTITY_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+      expect(errorStatus).toBe(404);
+      expect(received).toBeUndefined();
+    });
+  });
 });

@@ -173,7 +173,7 @@ export class EnrollmentEditComponent implements OnInit {
         if (!result) return;
         this.students.set(result.students);
         this.currentCycle.set(result.cycle);
-        this.courses.set(result.courses);
+        this.courses.set(this.withEnrollmentCourse(result.courses));
 
         const isTeacherOnly =
           this.authService.hasRole('teacher') && !this.authService.hasRole('admin');
@@ -187,6 +187,14 @@ export class EnrollmentEditComponent implements OnInit {
           this.form.enable({ emitEvent: false });
         }
       });
+  }
+
+  // An enrollment of a past cycle (opened from the student detail page) has a course that is
+  // not in the current-cycle list; add it so the field shows its label instead of looking empty.
+  private withEnrollmentCourse(courses: CourseDto[]): CourseDto[] {
+    const own = this.data.enrollment.course;
+    if (own?.id == null || courses.some((c) => c.id === own.id)) return courses;
+    return [own, ...courses];
   }
 
   get isTeacherOnly(): boolean {

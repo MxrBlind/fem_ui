@@ -18,6 +18,7 @@ import {
   EMPTY_MESSAGE,
   GradesComponent,
   LOAD_ERROR_MESSAGE,
+  gradeSortValue,
 } from './grades.component';
 
 const student: AuthUser = { id: 10, username: 'student', role: 'student', rawRole: 'student' };
@@ -266,6 +267,17 @@ describe('GradesComponent', () => {
       const { fixture } = setup();
       expect(fixture.componentInstance.paginator?.pageSize).toBe(10);
       expect(fixture.componentInstance.paginator?.pageSizeOptions).toEqual([10, 25, 50]);
+    });
+  });
+
+  describe('gradeSortValue', () => {
+    it.each([
+      { active: false, grade: 95, expected: 95 },
+      { active: false, grade: 70, expected: 70 },
+      { active: true, grade: 95, expected: -1 },
+      { active: false, grade: 69, expected: -2 },
+    ])('active=$active grade=$grade sorts as $expected', ({ active, grade, expected }) => {
+      expect(gradeSortValue({ active, grade })).toBe(expected);
     });
   });
 

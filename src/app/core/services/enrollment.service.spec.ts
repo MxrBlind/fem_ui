@@ -118,6 +118,25 @@ describe('EnrollmentService', () => {
     });
   });
 
+  describe('listByStudent()', () => {
+    it('issues GET /api/enrollment/student/{studentId} and keeps the backend order', async () => {
+      const dtos = [buildDto({ id: 9 }), buildDto({ id: 3 })];
+      const promise = firstValueFrom(service.listByStudent(42));
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/enrollment/student/42`);
+      expect(req.request.method).toBe('GET');
+      req.flush(dtos);
+      await expect(promise).resolves.toEqual(dtos);
+    });
+
+    it('surfaces errors via the observable error channel', async () => {
+      const promise = firstValueFrom(service.listByStudent(42));
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/enrollment/student/42`)
+        .flush('boom', { status: 500, statusText: 'Server Error' });
+      await expect(promise).rejects.toBeInstanceOf(HttpErrorResponse);
+    });
+  });
+
   describe('selfEnroll()', () => {
     const payload: SelfEnrollmentRequest = {
       cycleId: 12,

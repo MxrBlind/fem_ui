@@ -22,9 +22,11 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { catchError, filter, finalize, of, switchMap } from 'rxjs';
 
 import { HasRoleDirective } from '@core/auth/has-role.directive';
+import { parseApiError } from '@core/errors/api-error';
 import { UserDto } from '@core/models/auth.model';
 import { TeacherService } from '@core/services/teacher.service';
 import {
@@ -41,23 +43,16 @@ import {
   TeacherDeleteConfirmComponent,
   TeacherDeleteConfirmData,
 } from '../teacher-delete-confirm/teacher-delete-confirm.component';
+import { TEACHER_FALLBACK, TeacherRow, toTeacherRow } from '../shared/teacher-row.utils';
+import { TEACHER_HAS_COURSES_MESSAGE } from '../teachers.constants';
 
 export const LOAD_ERROR_MESSAGE =
   'No se pudieron cargar los maestros. Intenta de nuevo más tarde.';
 export const DELETE_SUCCESS_MESSAGE = 'Registro eliminado';
 export const DELETE_ERROR_MESSAGE = 'Hubo un error con el registro';
-export const TEACHER_FALLBACK = '—';
-
-export interface TeacherRow {
-  id: number;
-  name: string;
-  parentLastName: string;
-  motherLastName: string;
-  email: string;
-  phone: string;
-  church: string;
-  raw: UserDto;
-}
+// Re-exported for the delete confirmation and older imports.
+export { TEACHER_FALLBACK } from '../shared/teacher-row.utils';
+export type { TeacherRow } from '../shared/teacher-row.utils';
 
 @Component({
   selector: 'app-teacher-list',
@@ -77,6 +72,7 @@ export interface TeacherRow {
     MatSortModule,
     MatTableModule,
     MatTooltipModule,
+    RouterLink,
     ExportToExcelButtonComponent,
   ],
   templateUrl: './teacher-list.component.html',
@@ -158,7 +154,7 @@ export class TeacherListComponent implements OnInit, AfterViewInit {
       )
       .subscribe({
         next: (users) => {
-          const rows = users.map((u) => this.toRow(u));
+          const rows = users.map(toTeacherRow);
           this.rows.set(rows);
           this.dataSource.data = rows;
         },
@@ -220,7 +216,7 @@ export class TeacherListComponent implements OnInit, AfterViewInit {
       )
       .subscribe({
         next: (users) => {
-          const rows = users.map((u) => this.toRow(u));
+          const rows = users.map(toTeacherRow);
           this.rows.set(rows);
           this.dataSource.data = rows;
         },
@@ -277,7 +273,12 @@ export class TeacherListComponent implements OnInit, AfterViewInit {
             switchMap(() => this.teacherService.getAll()),
             catchError((err) => {
               console.error('[teacher-list] failed to delete', err);
-              this.snackBar.open(DELETE_ERROR_MESSAGE, 'Cerrar', {
+              // 409: the teacher still has courses assigned.
+              const message =
+                parseApiError(err).status === 409
+                  ? TEACHER_HAS_COURSES_MESSAGE
+                  : DELETE_ERROR_MESSAGE;
+              this.snackBar.open(message, 'Cerrar', {
                 duration: 5000,
                 panelClass: 'snackbar-error',
               });
@@ -290,30 +291,11 @@ export class TeacherListComponent implements OnInit, AfterViewInit {
       )
       .subscribe((users) => {
         if (users === null) return;
-        const rows = users.map((u) => this.toRow(u));
+        const rows = users.map(toTeacherRow);
         this.rows.set(rows);
         this.dataSource.data = rows;
         this.snackBar.open(DELETE_SUCCESS_MESSAGE, 'Cerrar', { duration: 3000 });
       });
-  }
-
-  private toRow(user: UserDto): TeacherRow {
-    const profile = user.profile ?? {};
-    return {
-      id: user.id,
-      name: this.fallback(profile.name),
-      parentLastName: this.fallback(profile.parentLastName),
-      motherLastName: this.fallback(profile.motherLastName),
-      email: this.fallback(profile.email),
-      phone: this.fallback(profile.phone),
-      church: this.fallback(profile.church),
-      raw: user,
-    };
-  }
-
-  private fallback(value: string | null | undefined): string {
-    if (value === null || value === undefined) return TEACHER_FALLBACK;
-    return value.trim().length === 0 ? TEACHER_FALLBACK : value;
   }
 
   private exportCell(value: string): string {

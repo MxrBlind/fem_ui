@@ -164,6 +164,55 @@ describe('EnrollmentEditComponent', () => {
     });
   });
 
+  describe('course of another cycle', () => {
+    const pastCourse = {
+      id: 3,
+      subject: { code: 'HIS-1', description: 'Historia', category: { title: 'Núcleo', description: '', code: 'NUC' }, level: {} },
+      teacher: { id: 98, username: 'old' },
+      credits: 3,
+      cycle: { id: 0, description: '2025-II', startDate: '', endDate: '' },
+    };
+    const currentCourse = { ...baseEnrollment.course!, id: 7 };
+
+    function flushWithCourses(
+      http: HttpTestingController,
+      fixture: ComponentFixture<EnrollmentEditComponent>,
+      courses: unknown[]
+    ): void {
+      http.expectOne((req) => req.url.includes('/api/user')).flush([baseEnrollment.student!]);
+      http.expectOne(`${environment.apiBaseUrl}/api/cycle/current`).flush({ id: 1, description: '2026-I', startDate: '', endDate: '' });
+      http.expectOne(`${environment.apiBaseUrl}/api/course/cycle/1`).flush(courses);
+      fixture.detectChanges();
+    }
+
+    it('adds the enrollment course to the options when it is not in the current cycle', () => {
+      const { fixture, http } = setup(admin, { ...baseEnrollment, course: pastCourse });
+      flushWithCourses(http, fixture, [currentCourse]);
+      const cmp = fixture.componentInstance;
+      expect(cmp.courses().map((c) => c.id)).toEqual([3, 7]);
+      expect(cmp.form.getRawValue().courseId).toBe(3);
+      expect(cmp.displayCourseById(3)).toBe('Historia — HIS-1');
+      http.verify();
+    });
+
+    it('does not duplicate a course that is already in the current cycle', () => {
+      const { fixture, http } = setup(admin);
+      flushWithCourses(http, fixture, [currentCourse]);
+      expect(fixture.componentInstance.courses().map((c) => c.id)).toEqual([7]);
+    });
+
+    it('lets the past course be replaced by a current-cycle course', () => {
+      const { fixture, http } = setup(admin, { ...baseEnrollment, course: pastCourse });
+      flushWithCourses(http, fixture, [currentCourse]);
+      const cmp = fixture.componentInstance;
+      cmp.onCourseSelected(currentCourse);
+      cmp.onSubmit();
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/enrollment/9`);
+      expect(req.request.body.course.id).toBe(7);
+      req.flush(baseEnrollment);
+    });
+  });
+
   describe('load failure', () => {
     it('opens LOAD_ERROR_MESSAGE snackbar on failure', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

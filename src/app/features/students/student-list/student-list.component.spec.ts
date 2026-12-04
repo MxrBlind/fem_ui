@@ -11,6 +11,8 @@ import { signal } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '@core/services/auth.service';
@@ -27,6 +29,13 @@ import {
   STUDENT_FALLBACK,
   StudentListComponent,
 } from './student-list.component';
+
+@Component({
+  selector: 'app-detail-stub',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class DetailStubComponent {}
 
 const USERS_URL = `${environment.apiBaseUrl}/api/user`;
 
@@ -72,6 +81,7 @@ function setup(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideAnimationsAsync(),
+      provideRouter([{ path: 'students/:id', component: DetailStubComponent }]),
       { provide: AuthService, useValue: fakeAuth },
     ],
   });
@@ -458,6 +468,37 @@ describe('StudentListComponent', () => {
       expect((cfg as { panelClass?: string }).panelClass).toBe('snackbar-error');
       expect(errorSpy).toHaveBeenCalled();
       errorSpy.mockRestore();
+    });
+  });
+
+  describe('detail link', () => {
+    it('starts each actions cell with a "Ver detalle" link to /students/<id>', () => {
+      const { fixture } = setup({ students: [makeStudent(42)] });
+      const actions = fixture.debugElement.query(By.css('.row-actions'))
+        .nativeElement as HTMLElement;
+      const children = Array.from(actions.children) as HTMLElement[];
+      expect(children.map((el) => el.getAttribute('data-testid'))).toEqual([
+        'student-detail-btn',
+        'student-edit-btn',
+        'student-delete-btn',
+      ]);
+      const link = children[0];
+      expect(link.tagName).toBe('A');
+      expect(link.getAttribute('aria-label')).toBe('Ver detalle del estudiante 42');
+      expect(link.getAttribute('href')).toBe('/students/42');
+      expect(link.textContent).toContain('zoom_in');
+    });
+
+    it('clicking the link navigates to the detail page without a dialog or request', async () => {
+      const { fixture, http } = setup({ students: [makeStudent(42)] });
+      const openSpy = vi.spyOn(MatDialog.prototype, 'open');
+      const link = fixture.debugElement.query(By.css('[data-testid="student-detail-btn"]'))
+        .nativeElement as HTMLAnchorElement;
+      link.click();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/students/42');
+      expect(openSpy).not.toHaveBeenCalled();
+      http.expectNone(() => true);
     });
   });
 
