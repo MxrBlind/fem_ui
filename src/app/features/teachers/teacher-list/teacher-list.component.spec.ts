@@ -6,6 +6,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '@core/services/auth.service';
@@ -23,6 +24,7 @@ import {
 import { TeacherDeleteConfirmComponent } from '../teacher-delete-confirm/teacher-delete-confirm.component';
 import { TeacherEditComponent } from '../teacher-edit/teacher-edit.component';
 import { TeacherNewComponent } from '../teacher-new/teacher-new.component';
+import { TEACHER_HAS_COURSES_MESSAGE } from '../teachers.constants';
 
 const USERS_URL = `${environment.apiBaseUrl}/api/user`;
 
@@ -63,6 +65,7 @@ function setup(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideAnimationsAsync(),
+      provideRouter([]),
       { provide: AuthService, useValue: fakeAuth },
     ],
   });
@@ -293,6 +296,8 @@ describe('TeacherListComponent', () => {
           provideHttpClient(),
           provideHttpClientTesting(),
           provideAnimationsAsync(),
+          provideRouter([]),
+      provideRouter([]),
           { provide: AuthService, useValue: fakeAuth },
         ],
       });
@@ -367,6 +372,8 @@ describe('TeacherListComponent', () => {
           provideHttpClient(),
           provideHttpClientTesting(),
           provideAnimationsAsync(),
+          provideRouter([]),
+      provideRouter([]),
           { provide: AuthService, useValue: fakeAuth },
         ],
       });
@@ -415,6 +422,8 @@ describe('TeacherListComponent', () => {
           provideHttpClient(),
           provideHttpClientTesting(),
           provideAnimationsAsync(),
+          provideRouter([]),
+      provideRouter([]),
           { provide: AuthService, useValue: fakeAuth },
         ],
       });
@@ -435,6 +444,44 @@ describe('TeacherListComponent', () => {
       fixture.componentInstance.onEdit(fixture.componentInstance.rows()[0]);
       closed$.next(undefined);
       http.expectNone((r) => r.url === USERS_URL);
+    });
+
+    it('starts each actions cell with a "Ver detalle" link to /teachers/<id>', () => {
+      const { fixture } = setup({ teachers: [makeTeacher(7)] });
+      const actions = fixture.debugElement.query(By.css('.row-actions'))
+        .nativeElement as HTMLElement;
+      const items = Array.from(actions.children) as HTMLElement[];
+      expect(items.map((el) => el.getAttribute('data-testid'))).toEqual([
+        'teacher-detail-btn',
+        'teacher-edit-btn',
+        'teacher-delete-btn',
+      ]);
+
+      const link = items[0];
+      expect(link.tagName).toBe('A');
+      expect(link.getAttribute('aria-label')).toBe('Ver detalle del maestro 7');
+      expect(link.getAttribute('href')).toMatch(/\/teachers\/7$/);
+      expect(link.textContent?.trim()).toBe('zoom_in');
+    });
+
+    it('clicking "Ver detalle" navigates without opening a dialog or reloading the list', () => {
+      const openSpy = vi.spyOn(MatDialog.prototype, 'open');
+      const { fixture, http } = setup({ teachers: [makeTeacher(7)] });
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      // Earlier tests leave calls on the prototype spy; only count the ones from the click.
+      openSpy.mockClear();
+
+      (
+        fixture.debugElement.query(By.css('[data-testid="teacher-detail-btn"]'))
+          .nativeElement as HTMLElement
+      ).click();
+
+      expect(navigateSpy).toHaveBeenCalled();
+      expect(router.serializeUrl(navigateSpy.mock.calls[0][0] as never)).toBe('/teachers/7');
+      expect(openSpy).not.toHaveBeenCalled();
+      http.expectNone((r) => r.method === 'GET' && r.url === USERS_URL);
+      openSpy.mockRestore();
     });
 
     it('action buttons expose aria-labels with the row id', () => {
@@ -543,6 +590,40 @@ describe('TeacherListComponent', () => {
         'Cerrar',
         expect.objectContaining({ duration: 3000 })
       );
+      openSpy.mockRestore();
+    });
+
+    it('on DELETE 409, keeps rows and shows the "tiene cursos asignados" snackbar', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const afterClosed$ = new Subject<boolean | undefined>();
+      const openSpy = vi
+        .spyOn(MatDialog.prototype, 'open')
+        .mockReturnValue({ afterClosed: () => afterClosed$.asObservable() } as never);
+      const { fixture, http, snackOpen } = setup();
+
+      const row = fixture.componentInstance.rows()[0];
+      const before = fixture.componentInstance.dataSource.data;
+      fixture.componentInstance.onDelete(row);
+      afterClosed$.next(true);
+      afterClosed$.complete();
+
+      http.expectOne(`${USERS_URL}/${row.id}`).flush(
+        { status: 409, error: 'Conflict', code: 'DEPENDENT_RECORDS_CONFLICT' },
+        { status: 409, statusText: 'Conflict' }
+      );
+      http.expectNone((r) => r.method === 'GET' && r.url === USERS_URL);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.dataSource.data).toBe(before);
+      expect(fixture.componentInstance.deletingId()).toBeNull();
+      expect(snackOpen).toHaveBeenCalledWith(
+        TEACHER_HAS_COURSES_MESSAGE,
+        'Cerrar',
+        expect.objectContaining({ duration: 5000, panelClass: 'snackbar-error' })
+      );
+      expect(snackOpen).not.toHaveBeenCalledWith(DELETE_ERROR_MESSAGE, expect.anything(), expect.anything());
+      expect(errorSpy).toHaveBeenCalledWith('[teacher-list] failed to delete', expect.anything());
+      errorSpy.mockRestore();
       openSpy.mockRestore();
     });
 

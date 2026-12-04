@@ -66,6 +66,15 @@ export const SHELL_ROUTES: Routes = [
       ),
   },
   {
+    path: 'teachers/:id',
+    canMatch: [roleGuard],
+    data: { roles: ['admin'] },
+    loadComponent: () =>
+      import('../teachers/teacher-detail/teacher-detail.component').then(
+        (m) => m.TeacherDetailComponent
+      ),
+  },
+  {
     path: 'students',
     canMatch: [roleGuard],
     data: { roles: ['admin'] },

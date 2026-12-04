@@ -1,0 +1,157 @@
+<section class="teacher-detail">
+  <a mat-button routerLink="/teachers" class="teacher-detail__back" data-testid="teacher-detail-back">
+    <mat-icon>arrow_back</mat-icon>
+    Volver a maestros
+  </a>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando maestro" />
+  }
+
+  @if (profile(); as view) {
+    <mat-card class="teacher-detail__card" data-testid="teacher-detail-card">
+      <mat-card-content class="teacher-detail__profile">
+        <div class="teacher-detail__avatar" aria-hidden="true" data-testid="teacher-detail-avatar">
+          @if (view.initials) {
+            <span class="teacher-detail__initials">{{ view.initials }}</span>
+          } @else {
+            <mat-icon>person</mat-icon>
+          }
+        </div>
+
+        <div class="teacher-detail__info">
+          @if (view.fullName) {
+            <h2 class="teacher-detail__name mat-headline-small" data-testid="teacher-detail-name">
+              {{ view.fullName }}
+            </h2>
+          }
+          @if (view.church) {
+            <p class="mat-body-medium" data-testid="teacher-detail-church">{{ view.church }}</p>
+          }
+          @if (view.email) {
+            <p class="mat-body-medium" data-testid="teacher-detail-email">{{ view.email }}</p>
+          }
+
+          <div class="teacher-detail__buttons">
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="teacher-detail-edit-btn"
+              [disabled]="deleting()"
+              (click)="onEditTeacher()"
+            >
+              Editar
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="danger-button"
+              data-testid="teacher-detail-delete-btn"
+              [disabled]="deleting()"
+              (click)="onDeleteTeacher()"
+            >
+              Eliminar
+            </button>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  <mat-card class="teacher-detail__courses">
+    <header class="teacher-detail__courses-header">
+      <h3 class="teacher-detail__courses-title mat-title-large">Cursos</h3>
+      <app-export-to-excel-button
+        data-testid="teacher-courses-export-btn"
+        [configFactory]="excelConfig"
+        [disabled]="exportDisabled()"
+      />
+    </header>
+
+    @if (showEmptyState()) {
+      <div class="teacher-detail__empty" data-testid="teacher-courses-empty">
+        <mat-icon>school</mat-icon>
+        <p class="mat-body-large">{{ emptyMessage }}</p>
+      </div>
+    } @else {
+      <div class="teacher-detail__table-wrapper">
+        <table
+          mat-table
+          matSort
+          [dataSource]="dataSource"
+          class="teacher-detail__table"
+          data-testid="teacher-courses-table"
+        >
+          <ng-container matColumnDef="course">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Curso</th>
+            <td mat-cell *matCellDef="let row">{{ row.courseName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="category">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Categoría</th>
+            <td mat-cell *matCellDef="let row">{{ row.categoryName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="level">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Nivel</th>
+            <td mat-cell *matCellDef="let row">{{ row.levelName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="cycle">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Ciclo</th>
+            <td mat-cell *matCellDef="let row">{{ row.cycleName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="schedule">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Impartido</th>
+            <td mat-cell *matCellDef="let row">
+              <span
+                class="teacher-detail__schedule"
+                [class.teacher-detail__schedule--warning]="row.schedule.state !== 'complete'"
+              >
+                @if (row.schedule.label) {
+                  <span data-testid="schedule-text">{{ row.schedule.label }}</span>
+                }
+                @if (row.schedule.state !== 'complete') {
+                  <mat-icon
+                    data-testid="schedule-warning"
+                    role="img"
+                    tabindex="0"
+                    aria-hidden="false"
+                    [matTooltip]="scheduleWarningMessage"
+                    [attr.aria-label]="scheduleWarningMessage"
+                    >warning_amber</mat-icon
+                  >
+                }
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="startDate">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha de inicio</th>
+            <td mat-cell *matCellDef="let row">{{ row.startDateLabel }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="endDate">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha de fin</th>
+            <td mat-cell *matCellDef="let row">{{ row.endDateLabel }}</td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: displayedColumns"
+            data-testid="teacher-course-row"
+          ></tr>
+        </table>
+
+        <mat-paginator
+          [pageSizeOptions]="[10, 25, 50]"
+          [pageSize]="10"
+          showFirstLastButtons
+          aria-label="Paginación de cursos"
+        />
+      </div>
+    }
+  </mat-card>
+</section>

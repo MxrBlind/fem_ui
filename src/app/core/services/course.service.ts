@@ -25,6 +25,11 @@ export class CourseService {
     return this.listByCycle(cycleId).pipe(map((courses) => courses.map(toRow)));
   }
 
+  /** Every course of the teacher, from all cycles, newest cycle first (ADMIN only). */
+  listByTeacher(teacherId: number): Observable<CourseDto[]> {
+    return this.http.get<CourseDto[]>(`${this.baseUrl}/teacher/${teacherId}`);
+  }
+
   create(payload: CreateCourseRequest): Observable<CourseDto> {
     return this.http.post<CourseDto>(this.baseUrl, payload);
   }

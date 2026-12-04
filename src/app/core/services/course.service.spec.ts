@@ -53,6 +53,38 @@ describe('CourseService', () => {
     await expect(promise).rejects.toBeInstanceOf(HttpErrorResponse);
   });
 
+  describe('listByTeacher()', () => {
+    const makeCourse = (id: number, cycle: string): CourseDto => ({
+      id,
+      credits: 2,
+      teacher: { id: 7, username: 'tch' },
+      cycle: { description: cycle, startDate: '', endDate: '' },
+      subject: {
+        code: `S${id}`,
+        description: `Subject ${id}`,
+        category: { title: 'Núcleo', description: 'Núcleo', code: 'NUC' },
+        level: {},
+      },
+    });
+
+    it('issues GET /api/course/teacher/{id} and returns the DTO array in the same order', async () => {
+      const courses = [makeCourse(3, '2026-B'), makeCourse(1, '2026-A')];
+      const promise = firstValueFrom(service.listByTeacher(7));
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/course/teacher/7`);
+      expect(req.request.method).toBe('GET');
+      req.flush(courses);
+      await expect(promise).resolves.toEqual(courses);
+    });
+
+    it('propagates a 404 through the error channel', async () => {
+      const promise = firstValueFrom(service.listByTeacher(999));
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/course/teacher/999`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await expect(promise).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
   describe('create()', () => {
     const payload: CreateCourseRequest = {
       subject: { id: 12 },
