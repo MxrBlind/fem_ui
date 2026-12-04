@@ -43,6 +43,38 @@ describe('TeacherService', () => {
     expect(received).toEqual(teachers);
   });
 
+  describe('getById()', () => {
+    it('issues GET /api/user/:id with no query parameters and forwards the user', () => {
+      const user: UserDto = { id: 7, username: 'mreyes', profile: { name: 'Marcos' } };
+
+      let received: UserDto | undefined;
+      service.getById(7).subscribe((value) => (received = value));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/user/7`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.keys()).toEqual([]);
+      req.flush(user);
+
+      expect(received).toEqual(user);
+    });
+
+    it('errors on 404 without emitting a value', () => {
+      let received: UserDto | undefined;
+      let errorStatus: number | undefined;
+      service.getById(999).subscribe({
+        next: (value) => (received = value),
+        error: (err: { status: number }) => (errorStatus = err.status),
+      });
+
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/user/999`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+
+      expect(received).toBeUndefined();
+      expect(errorStatus).toBe(404);
+    });
+  });
+
   it('issues PUT /api/user/:id with the given payload on update', () => {
     const payload = {
       username: 'jdoe',

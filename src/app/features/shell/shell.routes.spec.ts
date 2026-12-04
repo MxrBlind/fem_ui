@@ -9,6 +9,7 @@ import { ReportBuilderComponent } from '../reports/report-builder/report-builder
 import { SavedReportsComponent } from '../reports/saved-reports/saved-reports.component';
 import { SelfEnrollmentComponent } from '../self-enrollment/self-enrollment/self-enrollment.component';
 import { StudentDetailComponent } from '../students/student-detail/student-detail.component';
+import { TeacherDetailComponent } from '../teachers/teacher-detail/teacher-detail.component';
 import { SHELL_ROUTES } from './shell.routes';
 
 describe('SHELL_ROUTES', () => {
@@ -49,6 +50,20 @@ describe('SHELL_ROUTES', () => {
     expect(route?.canMatch).toEqual([roleGuard]);
     const loaded = await (route?.loadComponent as () => Promise<unknown>)();
     expect(loaded).toBe(StudentDetailComponent);
+  });
+
+  it('exposes the teacher detail page under "teachers/:id", admin-only', async () => {
+    const route = SHELL_ROUTES.find((r) => r.path === 'teachers/:id');
+    expect(route).toBeDefined();
+    expect(route?.data?.['roles']).toEqual(['admin']);
+    expect(route?.canMatch).toEqual([roleGuard]);
+    const loaded = await (route?.loadComponent as () => Promise<unknown>)();
+    expect(loaded).toBe(TeacherDetailComponent);
+  });
+
+  it('declares "teachers/:id" right after "teachers"', () => {
+    const paths = SHELL_ROUTES.map((r) => r.path);
+    expect(paths.indexOf('teachers/:id')).toBe(paths.indexOf('teachers') + 1);
   });
 
   it('exposes the self-enrollment page under the "preinscripciones" path, student-only', async () => {
