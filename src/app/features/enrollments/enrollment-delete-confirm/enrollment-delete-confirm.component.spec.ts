@@ -22,6 +22,7 @@ describe('EnrollmentDeleteConfirmComponent', () => {
     subject: 'Matemáticas I',
     category: 'Núcleo',
     grade: 85,
+    payment: { label: 'No', state: 'unpaid', sortKey: -1 },
     raw: {} as EnrollmentRow['raw'],
   };
 

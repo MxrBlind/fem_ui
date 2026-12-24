@@ -10,7 +10,7 @@ import {
   SelfEnrollmentRequest,
   SelfEnrollmentResult,
 } from '../../features/enrollments/models/enrollment.model';
-import { EnrollmentService, toRow } from './enrollment.service';
+import { EnrollmentService, toPaymentView, toRow } from './enrollment.service';
 
 function buildDto(overrides: Partial<EnrollmentDto> = {}): EnrollmentDto {
   return {
@@ -231,6 +231,31 @@ describe('EnrollmentService', () => {
 
     it('returns zero grade as numeric 0 (not em-dash)', () => {
       expect(toRow(buildDto({ grade: 0 })).grade).toBe(0);
+    });
+
+    it('populates the payment view', () => {
+      const row = toRow(buildDto({ paid: false, paymentMode: 'MULTIPLE', paymentPercent: 45 }));
+      expect(row.payment).toEqual({ label: '45%', state: 'partial', sortKey: 45 });
+    });
+  });
+
+  describe('toPaymentView', () => {
+    it.each<[string, Partial<EnrollmentDto>, string, string, number]>([
+      ['paid + SINGLE', { paid: true, paymentMode: 'SINGLE' }, 'Sí', 'paid', 101],
+      ['paid + MULTIPLE', { paid: true, paymentMode: 'MULTIPLE', paymentPercent: 30 }, 'Sí', 'paid', 101],
+      ['paid + absent mode', { paid: true }, 'Sí', 'paid', 101],
+      ['unpaid + SINGLE', { paid: false, paymentMode: 'SINGLE' }, 'No', 'unpaid', -1],
+      ['unpaid + MULTIPLE 0', { paid: false, paymentMode: 'MULTIPLE', paymentPercent: 0 }, '0%', 'partial', 0],
+      ['unpaid + MULTIPLE 45', { paid: false, paymentMode: 'MULTIPLE', paymentPercent: 45 }, '45%', 'partial', 45],
+      ['unpaid + MULTIPLE 100', { paid: false, paymentMode: 'MULTIPLE', paymentPercent: 100 }, '100%', 'partial', 100],
+      ['MULTIPLE + null percent', { paid: false, paymentMode: 'MULTIPLE', paymentPercent: null }, '0%', 'partial', 0],
+      ['MULTIPLE + absent percent', { paid: false, paymentMode: 'MULTIPLE' }, '0%', 'partial', 0],
+      ['null paid + SINGLE', { paid: null, paymentMode: 'SINGLE' }, 'No', 'unpaid', -1],
+      ['unpaid + absent mode', { paid: false }, 'No', 'unpaid', -1],
+      ['unpaid + null mode', { paid: false, paymentMode: null }, 'No', 'unpaid', -1],
+      ['unpaid + unknown mode', { paid: false, paymentMode: 'OTHER' }, 'No', 'unpaid', -1],
+    ])('%s → %s', (_case, overrides, label, state, sortKey) => {
+      expect(toPaymentView(buildDto(overrides))).toEqual({ label, state, sortKey });
     });
   });
 });
