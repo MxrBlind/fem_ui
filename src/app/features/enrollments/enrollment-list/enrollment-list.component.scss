@@ -42,6 +42,40 @@
   width: 100%;
 }
 
+.enrollment-list__cell-with-info,
+.enrollment-list__payment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.enrollment-list__info-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--mat-sys-on-surface-variant);
+  cursor: default;
+}
+
+.enrollment-list__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.enrollment-list__dot--paid {
+  background: var(--app-payment-paid-dot);
+}
+
+.enrollment-list__dot--partial {
+  background: var(--app-payment-partial-dot);
+}
+
+.enrollment-list__dot--unpaid {
+  background: var(--mat-sys-error);
+}
+
 .enrollment-list__empty {
   display: flex;
   flex-direction: column;
