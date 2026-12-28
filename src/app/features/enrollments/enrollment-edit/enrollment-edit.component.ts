@@ -40,7 +40,12 @@ import { CycleService } from '@core/services/cycle.service';
 import { EnrollmentService } from '@core/services/enrollment.service';
 import { UserService } from '@core/services/user.service';
 import { CycleDto } from '../models/cycle.model';
-import { CourseDto, EnrollmentDto, PaymentMode } from '../models/enrollment.model';
+import {
+  CourseDto,
+  EnrollmentDto,
+  PAYMENT_MODE_OPTIONS,
+  PaymentMode,
+} from '../models/enrollment.model';
 import { showSaveError } from '@core/errors/field-errors';
 import {
   FULL_PAYMENT_PERCENT,
@@ -122,10 +127,7 @@ export class EnrollmentEditComponent implements OnInit {
     return list.filter((c) => this.displayCourse(c).toLowerCase().includes(q));
   });
 
-  readonly paymentModeOptions: readonly { value: PaymentMode; label: string }[] = [
-    { value: 'SINGLE', label: 'Un pago' },
-    { value: 'MULTIPLE', label: 'Varios pagos' },
-  ];
+  readonly paymentModeOptions = PAYMENT_MODE_OPTIONS;
   readonly invalidPaymentModeMessage = INVALID_PAYMENT_MODE_MESSAGE;
 
   private readonly storedMode = resolveStoredMode(this.data.enrollment);

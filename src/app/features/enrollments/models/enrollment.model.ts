@@ -74,10 +74,18 @@ export interface CreateEnrollmentRequest {
   student: { id: number };
   course: { id: number };
   scholarshipPercent: number;
+  /** `paid` and `paymentPercent` are never sent on create: the API defaults them to `false` and `0`. */
+  paymentMode: PaymentMode;
   active: true;
 }
 
 export type PaymentMode = 'SINGLE' | 'MULTIPLE';
+
+/** Options of every "Forma de pago" dropdown (self-enrollment, enrollment create and edit). */
+export const PAYMENT_MODE_OPTIONS: ReadonlyArray<{ label: string; value: PaymentMode }> = [
+  { label: 'Un pago', value: 'SINGLE' },
+  { label: 'Varios pagos', value: 'MULTIPLE' },
+];
 
 export interface SelfEnrollmentRequest {
   cycleId: number;

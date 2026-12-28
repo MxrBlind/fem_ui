@@ -77,6 +77,7 @@ describe('EnrollmentService', () => {
       student: { id: 42 },
       course: { id: 7 },
       scholarshipPercent: 25,
+      paymentMode: 'SINGLE',
       active: true,
     };
 
