@@ -21,6 +21,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -35,6 +36,8 @@ import {
   CourseDto,
   CreateEnrollmentRequest,
   EnrollmentDto,
+  PAYMENT_MODE_OPTIONS,
+  PaymentMode,
 } from '../models/enrollment.model';
 import { showSaveError } from '@core/errors/field-errors';
 
@@ -50,7 +53,6 @@ interface LoadResult {
 
 @Component({
   selector: 'app-enrollment-new',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
@@ -61,6 +63,7 @@ interface LoadResult {
     MatInputModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     MatSnackBarModule,
   ],
   templateUrl: './enrollment-new.component.html',
@@ -101,6 +104,8 @@ export class EnrollmentNewComponent implements OnInit {
     return list.filter((c) => this.displayCourse(c).toLowerCase().includes(q));
   });
 
+  readonly paymentModeOptions = PAYMENT_MODE_OPTIONS;
+
   readonly form = this.fb.nonNullable.group({
     studentId: new FormControl<number | null>(null, { validators: [Validators.required] }),
     courseId: new FormControl<number | null>(null, { validators: [Validators.required] }),
@@ -112,6 +117,11 @@ export class EnrollmentNewComponent implements OnInit {
         Validators.max(100),
         Validators.pattern(/^\d+$/),
       ],
+    }),
+    // Never null: the backend rejects a blank or unknown mode, and SINGLE is its own default.
+    paymentMode: new FormControl<PaymentMode>('SINGLE', {
+      nonNullable: true,
+      validators: [Validators.required],
     }),
   });
 
@@ -222,13 +232,15 @@ export class EnrollmentNewComponent implements OnInit {
   onSubmit(): void {
     if (this.form.invalid || this.saving() || this.loadFailed()) return;
 
-    const { studentId, courseId, scholarshipPercent } = this.form.getRawValue();
+    const { studentId, courseId, scholarshipPercent, paymentMode } = this.form.getRawValue();
     if (studentId == null || courseId == null) return;
 
+    // paid and paymentPercent are not sent: the API defaults them to false and 0.
     const payload: CreateEnrollmentRequest = {
       student: { id: studentId },
       course: { id: courseId },
       scholarshipPercent,
+      paymentMode,
       active: true,
     };
 

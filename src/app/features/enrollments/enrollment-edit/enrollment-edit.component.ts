@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
   FormControl,
@@ -16,6 +16,8 @@ import {
 } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -25,6 +27,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSliderModule } from '@angular/material/slider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { forkJoin, of } from 'rxjs';
 import { catchError, finalize, switchMap } from 'rxjs/operators';
@@ -36,12 +40,29 @@ import { CycleService } from '@core/services/cycle.service';
 import { EnrollmentService } from '@core/services/enrollment.service';
 import { UserService } from '@core/services/user.service';
 import { CycleDto } from '../models/cycle.model';
-import { CourseDto, EnrollmentDto } from '../models/enrollment.model';
+import {
+  CourseDto,
+  EnrollmentDto,
+  PAYMENT_MODE_OPTIONS,
+  PaymentMode,
+} from '../models/enrollment.model';
 import { showSaveError } from '@core/errors/field-errors';
+import {
+  FULL_PAYMENT_PERCENT,
+  PAYMENT_PERCENT_MIN,
+  PAYMENT_PERCENT_STEP,
+  PAYMENT_PERCENT_STEPS,
+  buildPaymentFields,
+  initialPaid,
+  initialPercent,
+  resolveStoredMode,
+} from './enrollment-payment';
 
 export const SUCCESS_MESSAGE = 'Registro actualizado exitosamente';
 export const ERROR_MESSAGE = 'Error al actualizar este registro';
 export const LOAD_ERROR_MESSAGE = 'No se pudieron cargar los datos del formulario';
+export const INVALID_PAYMENT_MODE_MESSAGE =
+  'La inscripción tiene un valor inválido para el tipo de pago.';
 
 interface LoadResult {
   students: UserDto[];
@@ -51,17 +72,19 @@ interface LoadResult {
 
 @Component({
   selector: 'app-enrollment-edit',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     MatAutocompleteModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
+    MatSliderModule,
     MatSnackBarModule,
   ],
   templateUrl: './enrollment-edit.component.html',
@@ -104,6 +127,25 @@ export class EnrollmentEditComponent implements OnInit {
     return list.filter((c) => this.displayCourse(c).toLowerCase().includes(q));
   });
 
+  readonly paymentModeOptions = PAYMENT_MODE_OPTIONS;
+  readonly invalidPaymentModeMessage = INVALID_PAYMENT_MODE_MESSAGE;
+
+  private readonly storedMode = resolveStoredMode(this.data.enrollment);
+  /** The stored mode is neither SINGLE nor MULTIPLE; the dropdown falls back to SINGLE. */
+  readonly invalidStoredMode = this.storedMode.invalid;
+
+  // Show the invalid-mode error from the start (mat-error is hidden until touched by default).
+  readonly paymentModeErrorMatcher: ErrorStateMatcher = {
+    isErrorState: (control) => this.invalidStoredMode || !!control?.hasError('server'),
+  };
+
+  readonly percentMin = PAYMENT_PERCENT_MIN;
+  readonly percentMax = FULL_PAYMENT_PERCENT;
+  readonly percentStep = PAYMENT_PERCENT_STEP;
+  readonly percentTicks = PAYMENT_PERCENT_STEPS;
+
+  readonly formatPercent = (value: number): string => `${value}%`;
+
   readonly form = this.fb.nonNullable.group({
     studentId: new FormControl<number | null>(
       this.data.enrollment.student?.id ?? null,
@@ -137,6 +179,20 @@ export class EnrollmentEditComponent implements OnInit {
         ],
       }
     ),
+    paymentMode: new FormControl<PaymentMode>(this.storedMode.mode, {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+    // Named differently from the API fields (`paid`, `paymentPercent`) so that a server field
+    // error for them reaches the snackbar instead of a control that renders no error.
+    paidChoice: new FormControl<boolean>(initialPaid(this.data.enrollment), { nonNullable: true }),
+    paidPercent: new FormControl<number>(initialPercent(this.data.enrollment), {
+      nonNullable: true,
+    }),
+  });
+
+  readonly selectedMode = toSignal(this.form.controls.paymentMode.valueChanges, {
+    initialValue: this.storedMode.mode,
   });
 
   ngOnInit(): void {
@@ -270,6 +326,14 @@ export class EnrollmentEditComponent implements OnInit {
     if (this.form.invalid || this.saving() || this.loadFailed()) return;
 
     const raw = this.form.getRawValue();
+    // Teachers never see the payment controls: the spread keeps the stored payment values.
+    const payment = this.isTeacherOnly
+      ? {}
+      : buildPaymentFields(this.data.enrollment, {
+          mode: raw.paymentMode,
+          paid: raw.paidChoice,
+          percent: raw.paidPercent,
+        });
     const payload: EnrollmentDto = {
       ...this.data.enrollment,
       student: { id: raw.studentId!, username: '' },
@@ -279,6 +343,7 @@ export class EnrollmentEditComponent implements OnInit {
       } as CourseDto,
       scholarshipPercent: raw.scholarshipPercent,
       grade: raw.grade,
+      ...payment,
     };
 
     this.saving.set(true);

@@ -56,53 +56,123 @@
       }
     </mat-form-field>
 
-    <mat-form-field appearance="outline">
-      <mat-label>Calificación</mat-label>
-      <input
-        matInput
-        type="number"
-        formControlName="grade"
-        min="0"
-        max="100"
-        step="1"
-      />
-      @if (form.controls.grade.hasError('required')) {
-        <mat-error>La calificación es requerida.</mat-error>
-      } @else if (form.controls.grade.hasError('min')) {
-        <mat-error>La calificación mínima es 0.</mat-error>
-      } @else if (form.controls.grade.hasError('max')) {
-        <mat-error>La calificación máxima es 100.</mat-error>
-      } @else if (form.controls.grade.hasError('pattern')) {
-        <mat-error>La calificación debe ser un número entero.</mat-error>
-      }
-      @if (form.controls.grade.hasError('server')) {
-        <mat-error>{{ form.controls.grade.getError('server') }}</mat-error>
-      }
-    </mat-form-field>
+    <div class="enrollment-edit__row">
+      <mat-form-field appearance="outline">
+        <mat-label>Calificación</mat-label>
+        <input
+          matInput
+          type="number"
+          formControlName="grade"
+          min="0"
+          max="100"
+          step="1"
+        />
+        @if (form.controls.grade.hasError('required')) {
+          <mat-error>La calificación es requerida.</mat-error>
+        } @else if (form.controls.grade.hasError('min')) {
+          <mat-error>La calificación mínima es 0.</mat-error>
+        } @else if (form.controls.grade.hasError('max')) {
+          <mat-error>La calificación máxima es 100.</mat-error>
+        } @else if (form.controls.grade.hasError('pattern')) {
+          <mat-error>La calificación debe ser un número entero.</mat-error>
+        }
+        @if (form.controls.grade.hasError('server')) {
+          <mat-error>{{ form.controls.grade.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
 
-    <mat-form-field appearance="outline">
-      <mat-label>Porcentaje de beca</mat-label>
-      <input
-        matInput
-        type="number"
-        formControlName="scholarshipPercent"
-        min="0"
-        max="100"
-        step="1"
-      />
-      @if (form.controls.scholarshipPercent.hasError('required')) {
-        <mat-error>El porcentaje es requerido.</mat-error>
-      } @else if (form.controls.scholarshipPercent.hasError('min')) {
-        <mat-error>El porcentaje mínimo es 0.</mat-error>
-      } @else if (form.controls.scholarshipPercent.hasError('max')) {
-        <mat-error>El porcentaje máximo es 100.</mat-error>
-      } @else if (form.controls.scholarshipPercent.hasError('pattern')) {
-        <mat-error>El porcentaje debe ser un número entero.</mat-error>
+      <mat-form-field appearance="outline">
+        <mat-label>% de beca</mat-label>
+        <input
+          matInput
+          type="number"
+          formControlName="scholarshipPercent"
+          min="0"
+          max="100"
+          step="1"
+        />
+        @if (form.controls.scholarshipPercent.hasError('required')) {
+          <mat-error>El porcentaje es requerido.</mat-error>
+        } @else if (form.controls.scholarshipPercent.hasError('min')) {
+          <mat-error>El porcentaje mínimo es 0.</mat-error>
+        } @else if (form.controls.scholarshipPercent.hasError('max')) {
+          <mat-error>El porcentaje máximo es 100.</mat-error>
+        } @else if (form.controls.scholarshipPercent.hasError('pattern')) {
+          <mat-error>El porcentaje debe ser un número entero.</mat-error>
+        }
+        @if (form.controls.scholarshipPercent.hasError('server')) {
+          <mat-error>{{ form.controls.scholarshipPercent.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    @if (!isTeacherOnly) {
+      <mat-form-field appearance="outline">
+        <mat-label>Forma de pago</mat-label>
+        <mat-select
+          formControlName="paymentMode"
+          [errorStateMatcher]="paymentModeErrorMatcher"
+          data-testid="payment-mode-select"
+        >
+          @for (option of paymentModeOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+        @if (invalidStoredMode) {
+          <mat-error data-testid="payment-mode-error">{{ invalidPaymentModeMessage }}</mat-error>
+        }
+        @if (form.controls.paymentMode.hasError('server')) {
+          <mat-error>{{ form.controls.paymentMode.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (selectedMode() === 'MULTIPLE') {
+        <div class="enrollment-edit__payment-field">
+          <div class="enrollment-edit__caption">
+            <span class="mat-body-medium" id="enrollment-edit-percent-label">Porcentaje pagado</span>
+            <span class="mat-body-medium enrollment-edit__value">
+              {{ form.controls.paidPercent.value }}%
+            </span>
+          </div>
+          <mat-slider
+            [min]="percentMin"
+            [max]="percentMax"
+            [step]="percentStep"
+            discrete
+            showTickMarks
+            [displayWith]="formatPercent"
+            data-testid="paid-percent-slider"
+          >
+            <input matSliderThumb formControlName="paidPercent" aria-label="Porcentaje pagado" />
+          </mat-slider>
+          <div
+            class="enrollment-edit__tick-labels mat-label-small"
+            aria-hidden="true"
+            data-testid="paid-percent-tick-labels"
+          >
+            @for (tick of percentTicks; track tick) {
+              <span class="enrollment-edit__tick-label" [style.--tick]="tick / percentMax">
+                {{ tick }}%
+              </span>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="enrollment-edit__payment-field">
+          <span class="mat-body-medium enrollment-edit__caption" id="enrollment-edit-paid-label">
+            Pagado
+          </span>
+          <mat-button-toggle-group
+            formControlName="paidChoice"
+            aria-labelledby="enrollment-edit-paid-label"
+            data-testid="paid-toggle"
+          >
+            <mat-button-toggle [value]="true">Sí</mat-button-toggle>
+            <mat-button-toggle [value]="false">No</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
       }
-      @if (form.controls.scholarshipPercent.hasError('server')) {
-        <mat-error>{{ form.controls.scholarshipPercent.getError('server') }}</mat-error>
-      }
-    </mat-form-field>
+    }
   </form>
 </mat-dialog-content>
 

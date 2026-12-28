@@ -55,6 +55,10 @@ html {
   --app-login-welcome-bg: #0f88cf;
   --app-profile-avatar-bg: #8da9dc;
   --app-profile-avatar-fg: #3c5280;
+  // Payment status dots on "Inscripciones" (M3 has no success/warning tokens;
+  // the unpaid dot uses `--mat-sys-error`).
+  --app-payment-paid-dot: #2e7d32;
+  --app-payment-partial-dot: #f9a825;
 
   // Berry uses rounded rectangles (~8px) instead of the M3 pill/large radii.
   @include mat.button-overrides(

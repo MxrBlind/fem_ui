@@ -16,7 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { environment } from '../../../../environments/environment';
 import { UserDto } from '@core/models/auth.model';
 import { CycleDto } from '../models/cycle.model';
-import { CourseDto, EnrollmentDto } from '../models/enrollment.model';
+import { CourseDto, EnrollmentDto, PAYMENT_MODE_OPTIONS } from '../models/enrollment.model';
 import {
   EnrollmentNewComponent,
   ERROR_MESSAGE,
@@ -251,6 +251,7 @@ describe('EnrollmentNewComponent', () => {
         student: { id: 1 },
         course: { id: 10 },
         scholarshipPercent: 25,
+        paymentMode: 'SINGLE',
         active: true,
       });
 
@@ -321,6 +322,110 @@ describe('EnrollmentNewComponent', () => {
       const { fixture, http } = setup();
       fixture.componentInstance.onSubmit();
       http.expectNone(`${environment.apiBaseUrl}/api/enrollment`);
+    });
+  });
+
+  describe('copy and layout', () => {
+    it('labels the scholarship field "% de beca" and never "Porcentaje de beca"', () => {
+      const { fixture } = setup();
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('% de beca');
+      expect(text).not.toContain('Porcentaje de beca');
+    });
+
+    it('renders "Forma de pago" after "% de beca" as the last field', () => {
+      const { fixture } = setup();
+      const labels = Array.from(
+        fixture.nativeElement.querySelectorAll('mat-form-field mat-label') as NodeListOf<HTMLElement>
+      ).map((l) => l.textContent?.trim());
+      expect(labels).toEqual(['Estudiante', 'Curso', '% de beca', 'Forma de pago']);
+    });
+  });
+
+  describe('payment mode dropdown', () => {
+    it('offers exactly the shared options and defaults to "Un pago" (SINGLE)', async () => {
+      const { fixture } = setup();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.paymentModeOptions).toBe(PAYMENT_MODE_OPTIONS);
+      expect(fixture.componentInstance.paymentModeOptions.map((o) => o.label)).toEqual([
+        'Un pago',
+        'Varios pagos',
+      ]);
+      expect(fixture.componentInstance.form.getRawValue().paymentMode).toBe('SINGLE');
+      const select = fixture.nativeElement.querySelector('[data-testid="payment-mode-select"]') as HTMLElement;
+      expect(select.textContent).toContain('Un pago');
+    });
+
+    it('is disabled while loading and enabled after load', () => {
+      const loading = setup({ skipFlush: true });
+      expect(loading.fixture.componentInstance.form.controls.paymentMode.disabled).toBe(true);
+      TestBed.resetTestingModule();
+      const loaded = setup();
+      expect(loaded.fixture.componentInstance.form.controls.paymentMode.enabled).toBe(true);
+    });
+
+    it('is disabled while saving and enabled again after a failed save', () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { fixture, http } = setup();
+      fixture.componentInstance.form.controls.studentId.setValue(1);
+      fixture.componentInstance.form.controls.courseId.setValue(10);
+      fixture.componentInstance.onSubmit();
+      expect(fixture.componentInstance.form.controls.paymentMode.disabled).toBe(true);
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/enrollment`)
+        .flush('boom', { status: 500, statusText: 'Server Error' });
+      expect(fixture.componentInstance.form.controls.paymentMode.enabled).toBe(true);
+      errSpy.mockRestore();
+    });
+
+    it('renders no toggle, slider or paid text', () => {
+      const { fixture } = setup();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('mat-button-toggle-group')).toBeNull();
+      expect(el.querySelector('mat-slider')).toBeNull();
+      expect(el.textContent).not.toContain('Pagado');
+      expect(el.textContent).not.toContain('Porcentaje pagado');
+    });
+
+    it('sends paymentMode MULTIPLE when "Varios pagos" is selected, and never paid or paymentPercent', () => {
+      const { fixture, http } = setup();
+      fixture.componentInstance.form.controls.studentId.setValue(1);
+      fixture.componentInstance.form.controls.courseId.setValue(10);
+      fixture.componentInstance.form.controls.paymentMode.setValue('MULTIPLE');
+      fixture.componentInstance.onSubmit();
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/enrollment`);
+      expect(req.request.body.paymentMode).toBe('MULTIPLE');
+      for (const key of ['paid', 'paymentPercent', 'grade', 'id', 'startDate']) {
+        expect(req.request.body).not.toHaveProperty(key);
+      }
+      req.flush({ id: 501 });
+    });
+
+    it('shows a paymentMode VALIDATION_FAILED field error inline, without a snackbar', () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { fixture, http, snackOpen } = setup();
+      fixture.componentInstance.form.controls.studentId.setValue(1);
+      fixture.componentInstance.form.controls.courseId.setValue(10);
+      fixture.componentInstance.onSubmit();
+      http.expectOne(`${environment.apiBaseUrl}/api/enrollment`).flush(
+        {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Validation failed',
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [{ field: 'paymentMode', message: 'Payment mode must be SINGLE or MULTIPLE' }],
+        },
+        { status: 400, statusText: 'Bad Request' }
+      );
+      fixture.detectChanges();
+      expect(snackOpen).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.form.controls.paymentMode.getError('server')).toBe(
+        'Payment mode must be SINGLE or MULTIPLE'
+      );
+      expect(fixture.nativeElement.textContent).toContain('Payment mode must be SINGLE or MULTIPLE');
+      expect(fixture.componentInstance.form.enabled).toBe(true);
+      errSpy.mockRestore();
     });
   });
 

@@ -6,6 +6,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { signal } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSort } from '@angular/material/sort';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 
@@ -24,10 +25,18 @@ import {
 const admin: AuthUser = { id: 1, username: 'admin', role: 'admin', rawRole: 'admin' };
 const teacher: AuthUser = { id: 2, username: 'teacher', role: 'teacher', rawRole: 'teacher' };
 
+// Default payment per id: 1 -> paid, 2 -> unpaid SINGLE, 3 -> MULTIPLE 45%.
+const DEFAULT_PAYMENTS: Record<number, Partial<EnrollmentDto>> = {
+  1: { paid: true, paymentMode: 'SINGLE', paymentPercent: 0 },
+  2: { paid: false, paymentMode: 'SINGLE', paymentPercent: 0 },
+  3: { paid: false, paymentMode: 'MULTIPLE', paymentPercent: 45 },
+};
+
 function makeDto(id: number, overrides: Partial<EnrollmentDto> = {}): EnrollmentDto {
   return {
     id,
     grade: 80 + id,
+    ...DEFAULT_PAYMENTS[id],
     student: {
       id: 100 + id,
       username: `user${id}`,
@@ -132,31 +141,72 @@ describe('EnrollmentListComponent', () => {
     });
   });
 
+  function flushRows(
+    fixture: ComponentFixture<EnrollmentListComponent>,
+    http: HttpTestingController,
+    dtos: EnrollmentDto[]
+  ): void {
+    http.expectOne(`${environment.apiBaseUrl}/api/cycle/current`).flush({
+      description: '2026-I',
+      startDate: '',
+      endDate: '',
+    });
+    http.expectOne(`${environment.apiBaseUrl}/api/enrollment`).flush(dtos);
+    fixture.detectChanges();
+  }
+
+  function queryAll(
+    fixture: ComponentFixture<EnrollmentListComponent>,
+    selector: string
+  ): HTMLElement[] {
+    return fixture.debugElement
+      .queryAll(By.css(selector))
+      .map((d) => d.nativeElement as HTMLElement);
+  }
+
   describe('column rendering', () => {
-    it('renders all seven column headers in order', () => {
+    it('renders the six column headers in order, without Iglesia or Categoría', () => {
       const { fixture } = setup(admin);
       const headers = fixture.debugElement
         .queryAll(By.css('th.mat-mdc-header-cell'))
         .map((h) => (h.nativeElement.textContent ?? '').trim());
-      expect(headers).toEqual([
-        'ID',
-        'Nombre',
-        'Iglesia',
-        'Materia',
-        'Categoría',
-        'Calificación',
-        'Acciones',
-      ]);
+      expect(headers).toEqual(['ID', 'Nombre', 'Materia', 'Calificación', 'Pagado', 'Acciones']);
     });
 
-    it('renders em-dash when church is missing', () => {
+    it('renders zero grade as literal 0 (not em-dash)', () => {
       const { fixture, http } = setup(admin, { skipFlush: true });
-      http.expectOne(`${environment.apiBaseUrl}/api/cycle/current`).flush({
-        description: '2026-I',
-        startDate: '',
-        endDate: '',
-      });
-      http.expectOne(`${environment.apiBaseUrl}/api/enrollment`).flush([
+      flushRows(fixture, http, [makeDto(1, { grade: 0 })]);
+      const cells = fixture.debugElement
+        .queryAll(By.css('td.mat-mdc-cell'))
+        .map((c) => (c.nativeElement.textContent ?? '').trim());
+      expect(cells).toContain('0');
+      expect(cells).not.toContain('—');
+    });
+  });
+
+  describe('church and category info icons', () => {
+    it('renders a focusable church icon labelled "Iglesia: <church>"', () => {
+      const { fixture, http } = setup(admin, { skipFlush: true });
+      flushRows(fixture, http, [makeDto(2)]);
+      const [icon] = queryAll(fixture, '[data-testid="enrollment-church-info"]');
+      expect(icon.textContent?.trim()).toBe('info_outline');
+      expect(icon.getAttribute('aria-label')).toBe('Iglesia: Bethel');
+      expect(icon.getAttribute('tabindex')).toBe('0');
+      expect(icon.getAttribute('role')).toBe('img');
+    });
+
+    it('renders a focusable category icon labelled "Categoría: <category>"', () => {
+      const { fixture, http } = setup(admin, { skipFlush: true });
+      flushRows(fixture, http, [makeDto(2)]);
+      const [icon] = queryAll(fixture, '[data-testid="enrollment-category-info"]');
+      expect(icon.textContent?.trim()).toBe('info_outline');
+      expect(icon.getAttribute('aria-label')).toBe('Categoría: Núcleo');
+      expect(icon.getAttribute('tabindex')).toBe('0');
+    });
+
+    it('omits the church icon and em-dash when the church is missing', () => {
+      const { fixture, http } = setup(admin, { skipFlush: true });
+      flushRows(fixture, http, [
         makeDto(1, {
           student: {
             id: 1,
@@ -165,27 +215,70 @@ describe('EnrollmentListComponent', () => {
           },
         }),
       ]);
-      fixture.detectChanges();
-      const cells = fixture.debugElement
-        .queryAll(By.css('td.mat-mdc-cell'))
-        .map((c) => (c.nativeElement.textContent ?? '').trim());
-      expect(cells).toContain('—');
+      expect(queryAll(fixture, '[data-testid="enrollment-church-info"]').length).toBe(0);
+      expect(text(fixture)).not.toContain('—');
     });
 
-    it('renders zero grade as literal 0 (not em-dash)', () => {
+    it('omits the category icon when the category is missing', () => {
+      const dto = makeDto(1);
+      dto.course!.subject.category = { title: '', description: '', code: 'C' };
       const { fixture, http } = setup(admin, { skipFlush: true });
-      http.expectOne(`${environment.apiBaseUrl}/api/cycle/current`).flush({
-        description: '2026-I',
-        startDate: '',
-        endDate: '',
-      });
-      http.expectOne(`${environment.apiBaseUrl}/api/enrollment`).flush([makeDto(1, { grade: 0 })]);
-      fixture.detectChanges();
-      const cells = fixture.debugElement
-        .queryAll(By.css('td.mat-mdc-cell'))
-        .map((c) => (c.nativeElement.textContent ?? '').trim());
-      expect(cells).toContain('0');
-      expect(cells).not.toContain('—');
+      flushRows(fixture, http, [dto]);
+      expect(queryAll(fixture, '[data-testid="enrollment-category-info"]').length).toBe(0);
+    });
+  });
+
+  describe('payment column', () => {
+    it.each<[number, string, string]>([
+      [1, 'Sí', 'paid'],
+      [2, 'No', 'unpaid'],
+      [3, '45%', 'partial'],
+    ])('enrollment %i shows "%s" with state %s and a decorative dot', (id, label, state) => {
+      const { fixture, http } = setup(admin, { skipFlush: true });
+      flushRows(fixture, http, [makeDto(id)]);
+      const [status] = queryAll(fixture, '[data-testid="enrollment-payment-status"]');
+      expect(status.textContent?.trim()).toBe(label);
+      expect(status.getAttribute('data-state')).toBe(state);
+      const dot = status.querySelector('.enrollment-list__dot') as HTMLElement;
+      expect(dot.getAttribute('aria-hidden')).toBe('true');
+      expect(dot.classList).toContain(`enrollment-list__dot--${state}`);
+    });
+  });
+
+  describe('sorting', () => {
+    function sortIds(
+      fixture: ComponentFixture<EnrollmentListComponent>,
+      active: string,
+      direction: 'asc' | 'desc'
+    ): number[] {
+      const dataSource = fixture.componentInstance.dataSource;
+      const sort = { active, direction } as MatSort;
+      return dataSource.sortData(dataSource.data.slice(), sort).map((r) => r.id);
+    }
+
+    function setupForPaymentSort(): ComponentFixture<EnrollmentListComponent> {
+      const { fixture, http } = setup(admin, { skipFlush: true });
+      flushRows(fixture, http, [
+        makeDto(1),
+        makeDto(2),
+        makeDto(3, { paymentPercent: 80 }),
+        makeDto(4, { paid: false, paymentMode: 'MULTIPLE', paymentPercent: 10 }),
+      ]);
+      return fixture;
+    }
+
+    it('sorts Pagado ascending: unpaid, partial by percent, paid', () => {
+      expect(sortIds(setupForPaymentSort(), 'payment', 'asc')).toEqual([2, 4, 3, 1]);
+    });
+
+    it('sorts Pagado descending: paid, partial by percent, unpaid', () => {
+      expect(sortIds(setupForPaymentSort(), 'payment', 'desc')).toEqual([1, 3, 4, 2]);
+    });
+
+    it('still sorts grade and fullName by their values', () => {
+      const fixture = setupForPaymentSort();
+      expect(sortIds(fixture, 'grade', 'desc')).toEqual([4, 3, 2, 1]);
+      expect(sortIds(fixture, 'fullName', 'asc')).toEqual([1, 2, 3, 4]);
     });
   });
 
@@ -207,7 +300,22 @@ describe('EnrollmentListComponent', () => {
       ).toBe(true);
     });
 
-    it('matches across any column (church column matches even if name does not)', () => {
+    it('matches category even though it is no longer a column', () => {
+      const { fixture } = setup(admin);
+      fixture.componentInstance.onFilterInput('electiva');
+      fixture.detectChanges();
+      const filtered = fixture.componentInstance.dataSource.filteredData;
+      expect(filtered.map((r) => r.id)).toEqual([1, 3]);
+    });
+
+    it('matches the payment label', () => {
+      const { fixture } = setup(admin);
+      fixture.componentInstance.onFilterInput('45%');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.dataSource.filteredData.map((r) => r.id)).toEqual([3]);
+    });
+
+    it('matches across any column (church matches even if name does not)', () => {
       const { fixture } = setup(admin);
       fixture.componentInstance.onFilterInput('sion');
       fixture.detectChanges();
@@ -221,6 +329,28 @@ describe('EnrollmentListComponent', () => {
       fixture.componentInstance.onFilterInput('foo');
       fixture.detectChanges();
       http.expectNone(`${environment.apiBaseUrl}/api/enrollment`);
+    });
+  });
+
+  describe('excel export', () => {
+    it('exports ID, Nombre, Iglesia, Materia, Categoría, Calificación, Pagado', () => {
+      const { fixture } = setup(admin);
+      expect(fixture.componentInstance.excelColumns.map((c) => c.header)).toEqual([
+        'ID',
+        'Nombre',
+        'Iglesia',
+        'Materia',
+        'Categoría',
+        'Calificación',
+        'Pagado',
+      ]);
+    });
+
+    it('exports the payment label in Pagado', () => {
+      const { fixture } = setup(admin);
+      const column = fixture.componentInstance.excelColumns.find((c) => c.header === 'Pagado')!;
+      const values = fixture.componentInstance.dataSource.data.map((r) => column.value(r));
+      expect(values).toEqual(['Sí', 'No', '45%']);
     });
   });
 

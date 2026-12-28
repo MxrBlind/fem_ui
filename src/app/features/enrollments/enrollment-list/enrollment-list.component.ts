@@ -47,7 +47,6 @@ export const DELETE_ERROR_MESSAGE = 'Hubo un error con el registro';
 
 @Component({
   selector: 'app-enrollment-list',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatButtonModule,
@@ -75,7 +74,7 @@ export class EnrollmentListComponent implements OnInit, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
 
-  readonly displayedColumns = ['id', 'fullName', 'church', 'subject', 'category', 'grade', 'actions'];
+  readonly displayedColumns = ['id', 'fullName', 'subject', 'grade', 'payment', 'actions'];
 
   readonly rows = signal<EnrollmentRow[]>([]);
   readonly currentCycle = signal<CycleDto | null>(null);
@@ -97,6 +96,7 @@ export class EnrollmentListComponent implements OnInit, AfterViewInit {
     { header: 'Materia', key: 'subject', value: (r) => r.subject },
     { header: 'Categoría', key: 'category', value: (r) => r.category },
     { header: 'Calificación', key: 'grade', value: (r) => r.grade },
+    { header: 'Pagado', key: 'payment', value: (r) => r.payment.label },
   ];
 
   readonly excelConfig = (): ExcelExportConfig<EnrollmentRow> => ({
@@ -120,10 +120,17 @@ export class EnrollmentListComponent implements OnInit, AfterViewInit {
         row.subject,
         row.category,
         String(row.grade),
+        row.payment.label,
       ]
         .join(' ')
         .toLowerCase();
       return haystack.includes(filter);
+    };
+
+    this.dataSource.sortingDataAccessor = (row: EnrollmentRow, column: string): string | number => {
+      if (column === 'payment') return row.payment.sortKey;
+      const value = row[column as keyof EnrollmentRow];
+      return typeof value === 'number' || typeof value === 'string' ? value : '';
     };
 
     effect(() => {

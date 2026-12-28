@@ -7,6 +7,7 @@ import { environment } from '@env/environment';
 import {
   CreateEnrollmentRequest,
   EnrollmentDto,
+  EnrollmentPaymentView,
   EnrollmentRow,
   SelfEnrollmentRequest,
   SelfEnrollmentResult,
@@ -60,8 +61,24 @@ export function toRow(dto: EnrollmentDto): EnrollmentRow {
     subject: dto.course?.subject?.description ?? '',
     category: dto.course?.subject?.category?.title ?? '',
     grade: dto.grade ?? 0,
+    payment: toPaymentView(dto),
     raw: dto,
   };
+}
+
+const PAID_SORT_KEY = 101;
+const UNPAID_SORT_KEY = -1;
+
+// `paid: null` (legacy rows) counts as unpaid; any mode other than MULTIPLE counts as SINGLE.
+export function toPaymentView(dto: EnrollmentDto): EnrollmentPaymentView {
+  if (dto.paid === true) {
+    return { label: 'Sí', state: 'paid', sortKey: PAID_SORT_KEY };
+  }
+  if (dto.paymentMode === 'MULTIPLE') {
+    const percent = dto.paymentPercent ?? 0;
+    return { label: `${percent}%`, state: 'partial', sortKey: percent };
+  }
+  return { label: 'No', state: 'unpaid', sortKey: UNPAID_SORT_KEY };
 }
 
 function deriveFullName(dto: EnrollmentDto): string {
