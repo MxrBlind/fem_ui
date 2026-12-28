@@ -3,6 +3,11 @@
     display: flex;
     flex-direction: column;
     min-width: 400px;
+
+    // Phones: the dialog surface is narrower than 400px, so a fixed minimum would scroll sideways.
+    @media (max-width: 480px) {
+      min-width: 0;
+    }
   }
 
   &__form {
@@ -14,5 +19,63 @@
     mat-form-field {
       width: 100%;
     }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+
+    @media (max-width: 480px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__payment-field {
+    --enrollment-edit-tick-gutter: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 8px;
+
+    // Same horizontal margin on the slider and its tick labels: the outer labels ("0%", "100%")
+    // are centered on their ticks and would otherwise stick out of the dialog content.
+    mat-slider {
+      width: auto;
+      margin: 0 var(--enrollment-edit-tick-gutter);
+    }
+
+    mat-button-toggle-group {
+      align-self: flex-start;
+    }
+  }
+
+  // Labels sit under the slider ticks, which Material insets by 3px from each edge of mat-slider
+  // (measured in the browser, jsdom has no layout).
+  &__tick-labels {
+    --enrollment-edit-track-inset: 3px;
+    position: relative;
+    height: 16px;
+    margin: 0 var(--enrollment-edit-tick-gutter);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__tick-label {
+    position: absolute;
+    left: calc(
+      var(--enrollment-edit-track-inset) + (100% - 2 * var(--enrollment-edit-track-inset)) *
+        var(--tick)
+    );
+    transform: translateX(-50%);
+  }
+
+  &__caption {
+    display: flex;
+    justify-content: space-between;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__value {
+    color: var(--mat-sys-on-surface);
   }
 }
