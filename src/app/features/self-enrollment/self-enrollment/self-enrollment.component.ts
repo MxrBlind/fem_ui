@@ -28,6 +28,7 @@ import { EnrollmentService } from '@core/services/enrollment.service';
 import { CycleDto } from '@features/enrollments/models/cycle.model';
 import {
   CourseDto,
+  PAYMENT_MODE_OPTIONS,
   PaymentMode,
   SelfEnrollmentRequest,
 } from '@features/enrollments/models/enrollment.model';
@@ -39,11 +40,6 @@ export const SUCCESS_MESSAGE = 'Preinscripción registrada con éxito';
 export const ERROR_MESSAGE = 'Un error ha ocurrido al preinscribirse. Inténtelo más tarde';
 export const NO_OPEN_CYCLE_MESSAGE = 'No hay un ciclo abierto para preinscripción.';
 export const NO_COURSES_MESSAGE = 'No hay materias disponibles para este ciclo.';
-
-export const PAYMENT_MODE_OPTIONS: ReadonlyArray<{ label: string; value: PaymentMode }> = [
-  { label: 'Un pago', value: 'SINGLE' },
-  { label: 'Varios pagos', value: 'MULTIPLE' },
-];
 
 interface CourseRowView {
   id: number;
