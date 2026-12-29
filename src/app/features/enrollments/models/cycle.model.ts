@@ -9,6 +9,9 @@ export interface CycleDto {
   current?: boolean;
   openForEnrollment?: boolean;
   active?: boolean;
+  undergradCost?: number;
+  postgradCost?: number;
+  enrollmentCost?: number;
 }
 
 export interface CreateCycleRequest {
@@ -17,6 +20,9 @@ export interface CreateCycleRequest {
   endDate: string;
   current: boolean;
   principal: { id: number };
+  undergradCost: number;
+  postgradCost: number;
+  enrollmentCost: number;
 }
 
 export interface UpdateCycleRequest {
@@ -26,4 +32,7 @@ export interface UpdateCycleRequest {
   principal: { id: number };
   current: boolean;
   openForEnrollment: boolean;
+  undergradCost: number;
+  postgradCost: number;
+  enrollmentCost: number;
 }

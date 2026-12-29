@@ -267,6 +267,9 @@ describe('CycleEditComponent', () => {
         principal: { id: 1 },
         current: false,
         openForEnrollment: true,
+        undergradCost: 0,
+        postgradCost: 0,
+        enrollmentCost: 0,
       });
 
       const updated: CycleDto = {
@@ -561,6 +564,113 @@ describe('CycleEditComponent', () => {
         expect.objectContaining({ current: true, openForEnrollment: false })
       );
       req.flush({ ...baseCycle(), current: true, openForEnrollment: false });
+    });
+  });
+
+  describe('price fields', () => {
+    const keys = ['undergradCost', 'postgradCost', 'enrollmentCost'] as const;
+    const pricedCycle = (): CycleDto => ({
+      ...baseCycle(),
+      undergradCost: 1500,
+      postgradCost: 2500,
+      enrollmentCost: 800,
+    });
+
+    it('pre-fills the prices from the cycle and renders them between the end date and the director', () => {
+      const { fixture } = setup({ cycle: pricedCycle() });
+      const { form } = fixture.componentInstance;
+      expect(form.controls.undergradCost.value).toBe(1500);
+      expect(form.controls.postgradCost.value).toBe(2500);
+      expect(form.controls.enrollmentCost.value).toBe(800);
+
+      const labels = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('mat-label')
+      ).map((el) => el.textContent?.trim());
+      expect(labels).toEqual([
+        'Descripción',
+        'Fecha de inicio',
+        'Fecha de término',
+        'Costo por curso de licenciatura',
+        'Costo por curso de posgrado',
+        'Costo de inscripción',
+        'Director',
+      ]);
+    });
+
+    it('defaults the prices to 0 when the cycle has none', () => {
+      const { fixture } = setup();
+      keys.forEach((key) =>
+        expect(fixture.componentInstance.form.controls[key].value).toBe(0)
+      );
+    });
+
+    it('disables the price controls while teachers load', () => {
+      const { fixture } = setup({ skipFlush: true });
+      keys.forEach((key) =>
+        expect(fixture.componentInstance.form.controls[key].disabled).toBe(true)
+      );
+    });
+
+    it.each(keys)('%s rejects negative, decimal and empty values', (key) => {
+      const { fixture } = setup();
+      const control = fixture.componentInstance.form.controls[key];
+      control.setValue(-1);
+      expect(control.hasError('min')).toBe(true);
+      control.setValue(12.5);
+      expect(control.hasError('pattern')).toBe(true);
+      control.setValue(null as unknown as number);
+      expect(control.hasError('required')).toBe(true);
+      expect(fixture.componentInstance.form.invalid).toBe(true);
+    });
+
+    it('keeps all three prices in the PUT when only the description changes', () => {
+      const { fixture, http } = setup({ cycle: pricedCycle() });
+      fixture.componentInstance.form.controls.description.setValue('Solo descripción');
+      fixture.componentInstance.onSubmit();
+
+      const body = http.expectOne(`${environment.apiBaseUrl}/api/cycle/7`).request.body;
+      expect(body.description).toBe('Solo descripción');
+      expect(body.undergradCost).toBe(1500);
+      expect(body.postgradCost).toBe(2500);
+      expect(body.enrollmentCost).toBe(800);
+    });
+
+    it('sends edited prices as the new integers', () => {
+      const { fixture, http } = setup({ cycle: pricedCycle() });
+      fixture.componentInstance.form.controls.undergradCost.setValue(1600);
+      fixture.componentInstance.form.controls.postgradCost.setValue(0);
+      fixture.componentInstance.form.controls.enrollmentCost.setValue(900);
+      fixture.componentInstance.onSubmit();
+
+      const body = http.expectOne(`${environment.apiBaseUrl}/api/cycle/7`).request.body;
+      expect(body.undergradCost).toBe(1600);
+      expect(body.postgradCost).toBe(0);
+      expect(body.enrollmentCost).toBe(900);
+    });
+
+    it('shows a price VALIDATION_FAILED field error inline without a snackbar', () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { fixture, http, snackOpen } = setup({ cycle: pricedCycle() });
+      fixture.componentInstance.onSubmit();
+      http.expectOne(`${environment.apiBaseUrl}/api/cycle/7`).flush(
+        {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Validation failed',
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [{ field: 'enrollmentCost', message: 'must be >= 0' }],
+        },
+        { status: 400, statusText: 'Bad Request' }
+      );
+      fixture.detectChanges();
+
+      expect(snackOpen).not.toHaveBeenCalled();
+      expect(
+        fixture.componentInstance.form.controls.enrollmentCost.getError('server')
+      ).toBe('must be >= 0');
+      expect(fixture.nativeElement.textContent).toContain('must be >= 0');
+      expect(fixture.componentInstance.form.enabled).toBe(true);
+      errSpy.mockRestore();
     });
   });
 

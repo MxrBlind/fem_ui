@@ -90,6 +90,9 @@ describe('CycleService', () => {
       endDate: '2027-06-15',
       current: false,
       principal: { id: 42 },
+      undergradCost: 1500,
+      postgradCost: 2500,
+      enrollmentCost: 800,
     };
     const created: CycleDto = {
       id: 99,
@@ -115,6 +118,9 @@ describe('CycleService', () => {
       endDate: '2027-06-15',
       current: false,
       principal: { id: 42 },
+      undergradCost: 1500,
+      postgradCost: 2500,
+      enrollmentCost: 800,
     };
     const promise = firstValueFrom(service.create(payload));
     http
@@ -129,6 +135,9 @@ describe('CycleService', () => {
       startDate: '2027-01-15',
       endDate: '2027-06-15',
       principal: { id: 42 },
+      undergradCost: 1500,
+      postgradCost: 2500,
+      enrollmentCost: 800,
       current: true,
       openForEnrollment: true,
     };
@@ -155,6 +164,9 @@ describe('CycleService', () => {
       startDate: '2027-01-15',
       endDate: '2027-06-15',
       principal: { id: 42 },
+      undergradCost: 1500,
+      postgradCost: 2500,
+      enrollmentCost: 800,
       current: false,
       openForEnrollment: false,
     };

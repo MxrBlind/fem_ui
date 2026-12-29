@@ -310,6 +310,11 @@ describe('EnrollmentEditComponent', () => {
       expect(fixture.componentInstance.form.controls.scholarshipPercent.hasError('max')).toBe(true);
     });
 
+    it('invalid for 12.5 (pattern)', () => {
+      fixture.componentInstance.form.controls.scholarshipPercent.setValue(12.5);
+      expect(fixture.componentInstance.form.controls.scholarshipPercent.hasError('pattern')).toBe(true);
+    });
+
     it('invalid for empty (required)', () => {
       fixture.componentInstance.form.controls.scholarshipPercent.setValue(null as unknown as number);
       expect(fixture.componentInstance.form.controls.scholarshipPercent.hasError('required')).toBe(true);

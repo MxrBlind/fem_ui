@@ -43,6 +43,8 @@ import {
   UpdateCycleRequest,
 } from '@features/enrollments/models/cycle.model';
 import {
+  COST_FIELDS,
+  COST_VALIDATORS,
   END_BEFORE_START_MESSAGE,
   endAfterStartValidator,
   nonBlankValidator,
@@ -101,6 +103,7 @@ export class CycleEditComponent implements OnInit {
   readonly principalSearch = signal('');
 
   readonly endBeforeStartMessage = END_BEFORE_START_MESSAGE;
+  readonly costFields = COST_FIELDS;
 
   readonly filteredTeachers = computed(() => {
     const q = this.principalSearch().trim().toLowerCase();
@@ -127,6 +130,18 @@ export class CycleEditComponent implements OnInit {
         parseIsoDate(this.data.cycle.endDate),
         { validators: [Validators.required] }
       ),
+      undergradCost: new FormControl<number>(this.data.cycle.undergradCost ?? 0, {
+        nonNullable: true,
+        validators: COST_VALIDATORS,
+      }),
+      postgradCost: new FormControl<number>(this.data.cycle.postgradCost ?? 0, {
+        nonNullable: true,
+        validators: COST_VALIDATORS,
+      }),
+      enrollmentCost: new FormControl<number>(this.data.cycle.enrollmentCost ?? 0, {
+        nonNullable: true,
+        validators: COST_VALIDATORS,
+      }),
       current: new FormControl<boolean>(this.data.cycle.current ?? false, {
         nonNullable: true,
       }),
@@ -218,6 +233,9 @@ export class CycleEditComponent implements OnInit {
       current,
       openForEnrollment,
       principalId,
+      undergradCost,
+      postgradCost,
+      enrollmentCost,
     } = this.form.getRawValue();
     if (!startDate || !endDate || principalId == null) return;
 
@@ -228,6 +246,9 @@ export class CycleEditComponent implements OnInit {
       principal: { id: principalId },
       current,
       openForEnrollment,
+      undergradCost: Number(undergradCost),
+      postgradCost: Number(postgradCost),
+      enrollmentCost: Number(enrollmentCost),
     };
 
     this.saving.set(true);
