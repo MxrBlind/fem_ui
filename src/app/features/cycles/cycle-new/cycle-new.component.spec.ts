@@ -279,6 +279,9 @@ describe('CycleNewComponent', () => {
         endDate: '2027-06-15',
         current: false, // sent explicitly: the backend would default a new cycle to current (FEM-32)
         principal: { id: 1 },
+        undergradCost: 0,
+        postgradCost: 0,
+        enrollmentCost: 0,
       });
       expect(req.request.body.id).toBeUndefined();
       expect(req.request.body.active).toBeUndefined();
@@ -371,6 +374,105 @@ describe('CycleNewComponent', () => {
       fillValid(fixture);
       fixture.componentInstance.onSubmit();
       http.expectNone(`${environment.apiBaseUrl}/api/cycle`);
+    });
+  });
+
+  describe('price fields', () => {
+    const keys = ['undergradCost', 'postgradCost', 'enrollmentCost'] as const;
+
+    it('defaults the three prices to 0 and renders them between the end date and the director', () => {
+      const { fixture } = setup();
+      const { form } = fixture.componentInstance;
+      keys.forEach((key) => expect(form.controls[key].value).toBe(0));
+
+      const labels = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('mat-label')
+      ).map((el) => el.textContent?.trim());
+      expect(labels).toEqual([
+        'Descripción',
+        'Fecha de inicio',
+        'Fecha de término',
+        'Costo por curso de licenciatura',
+        'Costo por curso de posgrado',
+        'Costo de inscripción',
+        'Director',
+      ]);
+    });
+
+    it('disables the price controls while loading', () => {
+      const { fixture } = setup({ skipFlush: true });
+      keys.forEach((key) =>
+        expect(fixture.componentInstance.form.controls[key].disabled).toBe(true)
+      );
+    });
+
+    it.each(keys)('%s rejects a negative value', (key) => {
+      const { fixture } = setup();
+      const control = fixture.componentInstance.form.controls[key];
+      control.setValue(-1);
+      expect(control.hasError('min')).toBe(true);
+    });
+
+    it.each(keys)('%s rejects a decimal value', (key) => {
+      const { fixture } = setup();
+      const control = fixture.componentInstance.form.controls[key];
+      control.setValue(12.5);
+      expect(control.hasError('pattern')).toBe(true);
+    });
+
+    it.each(keys)('%s is required', (key) => {
+      const { fixture } = setup();
+      const control = fixture.componentInstance.form.controls[key];
+      control.setValue(null as unknown as number);
+      expect(control.hasError('required')).toBe(true);
+    });
+
+    it('invalid prices make the form invalid', () => {
+      const { fixture } = setup();
+      fillValid(fixture);
+      expect(fixture.componentInstance.form.valid).toBe(true);
+      fixture.componentInstance.form.controls.postgradCost.setValue(-5);
+      expect(fixture.componentInstance.form.invalid).toBe(true);
+    });
+
+    it('sends the entered prices as numbers', () => {
+      const { fixture, http } = setup();
+      fillValid(fixture);
+      fixture.componentInstance.form.controls.undergradCost.setValue(1500);
+      fixture.componentInstance.form.controls.postgradCost.setValue(2500);
+      fixture.componentInstance.form.controls.enrollmentCost.setValue(800);
+      fixture.componentInstance.onSubmit();
+
+      const body = http.expectOne(`${environment.apiBaseUrl}/api/cycle`).request.body;
+      expect(body.undergradCost).toBe(1500);
+      expect(body.postgradCost).toBe(2500);
+      expect(body.enrollmentCost).toBe(800);
+    });
+
+    it('shows a price VALIDATION_FAILED field error inline without a snackbar', () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { fixture, http, snackOpen } = setup();
+      fillValid(fixture);
+      fixture.componentInstance.onSubmit();
+      http.expectOne(`${environment.apiBaseUrl}/api/cycle`).flush(
+        {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Validation failed',
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [{ field: 'undergradCost', message: 'must be >= 0' }],
+        },
+        { status: 400, statusText: 'Bad Request' }
+      );
+      fixture.detectChanges();
+
+      expect(snackOpen).not.toHaveBeenCalled();
+      expect(
+        fixture.componentInstance.form.controls.undergradCost.getError('server')
+      ).toBe('must be >= 0');
+      expect(fixture.nativeElement.textContent).toContain('must be >= 0');
+      expect(fixture.componentInstance.form.enabled).toBe(true);
+      errSpy.mockRestore();
     });
   });
 

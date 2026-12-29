@@ -74,6 +74,31 @@
       }
     </mat-form-field>
 
+    @for (field of costFields; track field.key) {
+      <mat-form-field appearance="outline">
+        <mat-label>{{ field.label }}</mat-label>
+        <input
+          matInput
+          type="number"
+          [formControlName]="field.key"
+          min="0"
+          step="1"
+          autocomplete="off"
+          [attr.data-testid]="'cycle-' + field.key"
+        />
+        @if (form.controls[field.key].hasError('required')) {
+          <mat-error>El costo es requerido.</mat-error>
+        } @else if (form.controls[field.key].hasError('min')) {
+          <mat-error>El valor mínimo es 0.</mat-error>
+        } @else if (form.controls[field.key].hasError('pattern')) {
+          <mat-error>El costo debe ser un número entero.</mat-error>
+        }
+        @if (form.controls[field.key].hasError('server')) {
+          <mat-error>{{ form.controls[field.key].getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    }
+
     <mat-form-field appearance="outline">
       <mat-label>Director</mat-label>
       <input

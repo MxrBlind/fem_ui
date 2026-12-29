@@ -1,4 +1,4 @@
-import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 
 export const END_BEFORE_START_MESSAGE =
   'La fecha de término debe ser posterior a la fecha de inicio';
@@ -34,3 +34,17 @@ export function nonBlankValidator(
   if (value.length === 0) return null;
   return value.trim().length > 0 ? null : { required: true };
 }
+
+export type CycleCostKey = 'undergradCost' | 'postgradCost' | 'enrollmentCost';
+
+export const COST_FIELDS: ReadonlyArray<{ key: CycleCostKey; label: string }> = [
+  { key: 'undergradCost', label: 'Costo por curso de licenciatura' },
+  { key: 'postgradCost', label: 'Costo por curso de posgrado' },
+  { key: 'enrollmentCost', label: 'Costo de inscripción' },
+];
+
+export const COST_VALIDATORS: ValidatorFn[] = [
+  Validators.required,
+  Validators.min(0),
+  Validators.pattern(/^\d+$/),
+];

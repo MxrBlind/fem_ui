@@ -33,6 +33,8 @@ import {
   CycleDto,
 } from '@features/enrollments/models/cycle.model';
 import {
+  COST_FIELDS,
+  COST_VALIDATORS,
   END_BEFORE_START_MESSAGE,
   endAfterStartValidator,
   nonBlankValidator,
@@ -86,6 +88,7 @@ export class CycleNewComponent implements OnInit {
   readonly principalSearch = signal('');
 
   readonly endBeforeStartMessage = END_BEFORE_START_MESSAGE;
+  readonly costFields = COST_FIELDS;
 
   readonly filteredTeachers = computed(() => {
     const q = this.principalSearch().trim().toLowerCase();
@@ -109,6 +112,18 @@ export class CycleNewComponent implements OnInit {
       }),
       endDate: new FormControl<Date | null>(null, {
         validators: [Validators.required],
+      }),
+      undergradCost: new FormControl<number>(0, {
+        nonNullable: true,
+        validators: COST_VALIDATORS,
+      }),
+      postgradCost: new FormControl<number>(0, {
+        nonNullable: true,
+        validators: COST_VALIDATORS,
+      }),
+      enrollmentCost: new FormControl<number>(0, {
+        nonNullable: true,
+        validators: COST_VALIDATORS,
       }),
       principalId: new FormControl<number | null>(null, {
         validators: [Validators.required],
@@ -176,8 +191,15 @@ export class CycleNewComponent implements OnInit {
   onSubmit(): void {
     if (this.form.invalid || this.saving() || this.loadFailed()) return;
 
-    const { description, startDate, endDate, principalId } =
-      this.form.getRawValue();
+    const {
+      description,
+      startDate,
+      endDate,
+      principalId,
+      undergradCost,
+      postgradCost,
+      enrollmentCost,
+    } = this.form.getRawValue();
     if (!startDate || !endDate || principalId == null) return;
 
     const payload: CreateCycleRequest = {
@@ -186,6 +208,9 @@ export class CycleNewComponent implements OnInit {
       endDate: toIsoDateString(endDate),
       current: false,
       principal: { id: principalId },
+      undergradCost: Number(undergradCost),
+      postgradCost: Number(postgradCost),
+      enrollmentCost: Number(enrollmentCost),
     };
 
     this.saving.set(true);
