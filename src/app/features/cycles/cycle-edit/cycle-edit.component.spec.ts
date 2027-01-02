@@ -567,6 +567,58 @@ describe('CycleEditComponent', () => {
     });
   });
 
+  describe('field order and grouping', () => {
+    it('renders description, director, dates, checkboxes, then the prices', () => {
+      const { fixture } = setup();
+      const root = fixture.nativeElement as HTMLElement;
+      const items = Array.from(
+        root.querySelectorAll('mat-form-field mat-label, mat-checkbox')
+      ).map((el) => el.textContent?.trim());
+      expect(items).toEqual([
+        'Descripción',
+        'Director',
+        'Fecha de inicio',
+        'Fecha de término',
+        'Ciclo actual',
+        'Abierto a inscripción',
+        'Costo de inscripción',
+        'Costo por curso de licenciatura',
+        'Costo por curso de posgrado',
+      ]);
+    });
+
+    it('places the two date fields together in the first form row', () => {
+      const { fixture } = setup();
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.form-row');
+      expect(rows.length).toBe(2);
+      const labels = Array.from(rows[0].querySelectorAll('mat-label')).map((el) =>
+        el.textContent?.trim()
+      );
+      expect(labels).toEqual(['Fecha de inicio', 'Fecha de término']);
+    });
+
+    it('places the two checkboxes together in the second form row', () => {
+      const { fixture } = setup();
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.form-row');
+      const checkboxes = Array.from(rows[1].querySelectorAll('mat-checkbox')).map((el) =>
+        el.textContent?.trim()
+      );
+      expect(checkboxes).toEqual(['Ciclo actual', 'Abierto a inscripción']);
+    });
+
+    it('keeps the two checkboxes independent', () => {
+      const { fixture } = setup({
+        cycle: { ...baseCycle(), current: false, openForEnrollment: false },
+      });
+      const { form } = fixture.componentInstance;
+      form.controls.current.setValue(true);
+      expect(form.controls.openForEnrollment.value).toBe(false);
+      form.controls.openForEnrollment.setValue(true);
+      form.controls.current.setValue(false);
+      expect(form.controls.openForEnrollment.value).toBe(true);
+    });
+  });
+
   describe('price fields', () => {
     const keys = ['undergradCost', 'postgradCost', 'enrollmentCost'] as const;
     const pricedCycle = (): CycleDto => ({
@@ -576,25 +628,22 @@ describe('CycleEditComponent', () => {
       enrollmentCost: 800,
     });
 
-    it('pre-fills the prices from the cycle and renders them between the end date and the director', () => {
+    it('pre-fills each price under its own label and data-testid', () => {
       const { fixture } = setup({ cycle: pricedCycle() });
       const { form } = fixture.componentInstance;
       expect(form.controls.undergradCost.value).toBe(1500);
       expect(form.controls.postgradCost.value).toBe(2500);
       expect(form.controls.enrollmentCost.value).toBe(800);
 
-      const labels = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('mat-label')
-      ).map((el) => el.textContent?.trim());
-      expect(labels).toEqual([
-        'Descripción',
-        'Fecha de inicio',
-        'Fecha de término',
-        'Costo por curso de licenciatura',
-        'Costo por curso de posgrado',
-        'Costo de inscripción',
-        'Director',
-      ]);
+      const valueOf = (testId: string): string =>
+        (
+          (fixture.nativeElement as HTMLElement).querySelector(
+            `[data-testid="${testId}"]`
+          ) as HTMLInputElement
+        ).value;
+      expect(valueOf('cycle-enrollmentCost')).toBe('800');
+      expect(valueOf('cycle-undergradCost')).toBe('1500');
+      expect(valueOf('cycle-postgradCost')).toBe('2500');
     });
 
     it('defaults the prices to 0 when the cycle has none', () => {

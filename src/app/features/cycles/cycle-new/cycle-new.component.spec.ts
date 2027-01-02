@@ -377,26 +377,67 @@ describe('CycleNewComponent', () => {
     });
   });
 
-  describe('price fields', () => {
-    const keys = ['undergradCost', 'postgradCost', 'enrollmentCost'] as const;
-
-    it('defaults the three prices to 0 and renders them between the end date and the director', () => {
+  describe('field order and grouping', () => {
+    it('renders the labels as description, director, dates, then the prices', () => {
       const { fixture } = setup();
-      const { form } = fixture.componentInstance;
-      keys.forEach((key) => expect(form.controls[key].value).toBe(0));
-
       const labels = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('mat-label')
       ).map((el) => el.textContent?.trim());
       expect(labels).toEqual([
         'Descripción',
+        'Director',
         'Fecha de inicio',
         'Fecha de término',
+        'Costo de inscripción',
         'Costo por curso de licenciatura',
         'Costo por curso de posgrado',
-        'Costo de inscripción',
-        'Director',
       ]);
+    });
+
+    it('places the two date fields together in one form row', () => {
+      const { fixture } = setup();
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.form-row');
+      expect(rows.length).toBe(1);
+      const labels = Array.from(rows[0].querySelectorAll('mat-label')).map((el) =>
+        el.textContent?.trim()
+      );
+      expect(labels).toEqual(['Fecha de inicio', 'Fecha de término']);
+    });
+
+    it('does not render the current or open-for-enrollment checkboxes', () => {
+      const { fixture } = setup();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('mat-checkbox')
+      ).toBeNull();
+    });
+  });
+
+  describe('price fields', () => {
+    const keys = ['undergradCost', 'postgradCost', 'enrollmentCost'] as const;
+
+    it('defaults the three prices to 0', () => {
+      const { fixture } = setup();
+      const { form } = fixture.componentInstance;
+      keys.forEach((key) => expect(form.controls[key].value).toBe(0));
+    });
+
+    it('keeps each price input bound to its own control and data-testid after the reorder', () => {
+      const { fixture } = setup();
+      const { form } = fixture.componentInstance;
+      form.controls.enrollmentCost.setValue(800);
+      form.controls.undergradCost.setValue(1500);
+      form.controls.postgradCost.setValue(2500);
+      fixture.detectChanges();
+
+      const valueOf = (testId: string): string =>
+        (
+          (fixture.nativeElement as HTMLElement).querySelector(
+            `[data-testid="${testId}"]`
+          ) as HTMLInputElement
+        ).value;
+      expect(valueOf('cycle-enrollmentCost')).toBe('800');
+      expect(valueOf('cycle-undergradCost')).toBe('1500');
+      expect(valueOf('cycle-postgradCost')).toBe('2500');
     });
 
     it('disables the price controls while loading', () => {
