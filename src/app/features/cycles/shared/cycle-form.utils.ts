@@ -38,9 +38,9 @@ export function nonBlankValidator(
 export type CycleCostKey = 'undergradCost' | 'postgradCost' | 'enrollmentCost';
 
 export const COST_FIELDS: ReadonlyArray<{ key: CycleCostKey; label: string }> = [
+  { key: 'enrollmentCost', label: 'Costo de inscripción' },
   { key: 'undergradCost', label: 'Costo por curso de licenciatura' },
   { key: 'postgradCost', label: 'Costo por curso de posgrado' },
-  { key: 'enrollmentCost', label: 'Costo de inscripción' },
 ];
 
 export const COST_VALIDATORS: ValidatorFn[] = [

@@ -1,6 +1,11 @@
 :host {
   display: block;
   min-width: 380px;
+
+  // Phones: the dialog surface is narrower than 380px, so a fixed minimum would scroll sideways.
+  @media (max-width: 480px) {
+    min-width: 0;
+  }
 }
 
 .cycle-new__content {
